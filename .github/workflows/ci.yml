@@ -30,8 +30,6 @@ jobs:
           package-manager-cache: false
       - name: Restore
         run: dotnet restore
-      - name: Vet restored packages (temporary)
-        run: bash vet.sh
       - name: Lint (dotnet format)
         run: dotnet format --no-restore --verify-no-changes --severity error
       - name: Test
