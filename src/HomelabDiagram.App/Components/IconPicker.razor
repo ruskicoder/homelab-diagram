@@ -96,6 +96,7 @@
 
 @code {
     private string Query { get; set; } = "";
+    private string? _error;
     private bool _uploading;
     /// <summary>The last removal, for its Undo link: shown while the project is still the one it left.</summary>
     private Removal? _removed;

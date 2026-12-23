@@ -7,6 +7,9 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <!-- scripts/build-site.sh sets the real one -->
     <Version>0.0.0-dev</Version>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- restore fails on a package with a known vulnerability, direct or transitive -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
   </PropertyGroup>
 </Project>
