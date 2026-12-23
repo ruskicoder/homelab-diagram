@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/Goblinmine/homelab-diagram/main/schema/homelab-diagram.schema.json",
+  "$id": "https://raw.githubusercontent.com/ruskicoder/homelab-diagram/main/schema/homelab-diagram.schema.json",
   "title": "Homelab Diagram project",
   "description": "A homelab network diagram (.homelab.json). Nodes are flat; nesting is expressed with 'parent'. Top-level nodes may omit x/y: the editor places them automatically. Links connect two nodes: a cable goes from port to port, power, Wi-Fi, tunnel and flow links may end on any device, zone or item.",
   "type": "object",

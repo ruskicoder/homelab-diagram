@@ -159,7 +159,7 @@
       "os": "pfSense CE 2.8",
       "model": "Protectli VP2420",
       "icons": [
-        "pfsense"
+        "glyph-router"
       ],
       "vlan": "10",
       "trunk": true,
@@ -230,7 +230,7 @@
       ],
       "services": [
         {
-          "icon": "unbound",
+          "icon": "glyph-dhcp",
           "name": "Unbound",
           "note": "DNS + *.internal"
         },
@@ -245,7 +245,7 @@
           "note": "DNSBL + GeoIP"
         },
         {
-          "icon": "tailscale",
+          "icon": "glyph-cloud",
           "name": "Tailscale",
           "note": "subnet router · exit node"
         },
@@ -269,7 +269,7 @@
       "os": "Omada firmware 1.1",
       "model": "TP-Link SG3210XHP-M2 · 8× 2.5G PoE+",
       "icons": [
-        "omada"
+        "glyph-antenna"
       ],
       "vlan": "10",
       "trunk": true,
@@ -374,7 +374,7 @@
       "internal": "ap-hall",
       "model": "TP-Link EAP670 · Wi-Fi 6",
       "icons": [
-        "omada"
+        "glyph-antenna"
       ],
       "vlan": "10",
       "trunk": true,
@@ -420,7 +420,7 @@
       "os": "Fedora 43",
       "model": "Ryzen 7 7700 · RX 7800 XT",
       "icons": [
-        "fedora"
+        "glyph-desktop"
       ],
       "vlan": "20",
       "ports": [
@@ -442,7 +442,7 @@
       "os": "Windows 11",
       "model": "ThinkPad USB-C dock",
       "icons": [
-        "windows-11"
+        "glyph-desktop"
       ],
       "vlan": "20",
       "ports": [
@@ -465,7 +465,7 @@
       "os": "PiKVM OS",
       "model": "PiKVM V4 Mini",
       "icons": [
-        "pikvm"
+        "glyph-desktop"
       ],
       "vlan": "10",
       "ports": [
@@ -514,7 +514,7 @@
       "os": "DSM 7.3",
       "model": "Synology DS923+",
       "icons": [
-        "synology"
+        "glyph-hdd"
       ],
       "vlan": "30",
       "ports": [
@@ -545,7 +545,7 @@
       ],
       "services": [
         {
-          "icon": "synology",
+          "icon": "glyph-hdd",
           "name": "Hyper Backup",
           "note": "nightly → offsite B2"
         }
@@ -620,7 +620,7 @@
       "os": "Proxmox VE 9.1",
       "model": "Minisforum MS-01",
       "icons": [
-        "proxmox"
+        "glyph-server"
       ],
       "vlan": "10",
       "trunk": true,
@@ -694,7 +694,7 @@
       "type": "VM",
       "ref": "100",
       "icons": [
-        "home-assistant-alt"
+        "glyph-app"
       ],
       "note": "VM 100 · 2 vCPU · 4 GB · Z2M · Mosquitto · ESPHome",
       "ip": "10.20.40.2",
@@ -710,7 +710,7 @@
       "type": "CT",
       "ref": "101",
       "icons": [
-        "omada"
+        "glyph-antenna"
       ],
       "note": "CT 101 · manages switch + AP",
       "ip": "10.20.10.6",
@@ -725,7 +725,7 @@
       "type": "VM",
       "ref": "102",
       "icons": [
-        "windows-11"
+        "glyph-desktop"
       ],
       "note": "VM 102 · 4 vCPU · 8 GB · tax software",
       "ip": "10.20.20.40",
@@ -756,20 +756,20 @@
       "type": "CT",
       "ref": "200",
       "icons": [
-        "caddy",
-        "authelia"
+        "glyph-app",
+        "glyph-shield"
       ],
       "note": "reverse proxy · SSO",
       "ip": ".200",
       "docker": true,
       "rows": [
         {
-          "icon": "caddy",
+          "icon": "glyph-app",
           "name": "Caddy",
           "note": "reverse proxy"
         },
         {
-          "icon": "authelia",
+          "icon": "glyph-shield",
           "name": "Authelia",
           "host": "auth"
         },
@@ -794,7 +794,7 @@
       "type": "CT",
       "ref": "201",
       "icons": [
-        "uptime-kuma"
+        "glyph-app"
       ],
       "note": "status + alerts",
       "host": "status",
@@ -808,18 +808,18 @@
       "type": "CT",
       "ref": "202",
       "icons": [
-        "grafana",
-        "influxdb"
+        "glyph-app",
+        "glyph-table"
       ],
       "note": "metrics",
       "rows": [
         {
-          "icon": "grafana",
+          "icon": "glyph-app",
           "name": "Grafana",
           "host": "grafana"
         },
         {
-          "icon": "influxdb",
+          "icon": "glyph-table",
           "name": "InfluxDB",
           "note": "Proxmox + HA metrics"
         }
@@ -841,7 +841,7 @@
       "type": "CT",
       "ref": "210",
       "icons": [
-        "plex-alt-light"
+        "glyph-app"
       ],
       "note": "Quick Sync transcoding",
       "host": "plex",
@@ -855,32 +855,32 @@
       "type": "CT",
       "ref": "211",
       "icons": [
-        "sonarr",
-        "radarr",
-        "prowlarr",
-        "overseerr"
+        "glyph-app",
+        "glyph-folder",
+        "glyph-antenna",
+        "glyph-cloud"
       ],
       "note": "one Docker container per app",
       "ip": ".211",
       "docker": true,
       "rows": [
         {
-          "icon": "sonarr",
+          "icon": "glyph-app",
           "name": "Sonarr",
           "host": "sonarr"
         },
         {
-          "icon": "radarr",
+          "icon": "glyph-folder",
           "name": "Radarr",
           "host": "radarr"
         },
         {
-          "icon": "prowlarr",
+          "icon": "glyph-antenna",
           "name": "Prowlarr",
           "host": "prowlarr"
         },
         {
-          "icon": "overseerr",
+          "icon": "glyph-cloud",
           "name": "Overseerr",
           "host": "requests"
         }
@@ -894,7 +894,7 @@
       "type": "CT",
       "ref": "212",
       "icons": [
-        "audiobookshelf"
+        "glyph-app"
       ],
       "note": "audiobooks + podcasts",
       "host": "books",
@@ -929,7 +929,7 @@
       "type": "CT",
       "ref": "220",
       "icons": [
-        "nextcloud"
+        "glyph-app"
       ],
       "note": "files + calendar",
       "host": "cloud",
@@ -943,7 +943,7 @@
       "type": "CT",
       "ref": "221",
       "icons": [
-        "vaultwarden"
+        "glyph-app"
       ],
       "note": "passwords",
       "host": "vault",
@@ -957,7 +957,7 @@
       "type": "CT",
       "ref": "222",
       "icons": [
-        "paperless-ngx"
+        "glyph-app"
       ],
       "note": "scanned letters",
       "host": "docs",
@@ -971,7 +971,7 @@
       "type": "CT",
       "ref": "223",
       "icons": [
-        "mealie"
+        "glyph-app"
       ],
       "note": "recipes + meal plan",
       "host": "food",
@@ -992,7 +992,7 @@
       "type": "CT",
       "ref": "230",
       "icons": [
-        "gitea"
+        "glyph-app"
       ],
       "note": "git + Actions",
       "host": "git",
@@ -1006,7 +1006,7 @@
       "type": "CT",
       "ref": "231",
       "icons": [
-        "gitea"
+        "glyph-app"
       ],
       "note": "CI jobs in Docker",
       "internal": "runner",
@@ -1022,7 +1022,7 @@
       "type": "UPS",
       "model": "APC Back-UPS Pro 1500",
       "icons": [
-        "apc"
+        "glyph-plug"
       ],
       "config": "USB → vault · NUT server"
     }

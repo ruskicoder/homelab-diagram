@@ -4,8 +4,6 @@
 @inject EditorState State
 @inject ProjectFiles Files
 @inject JsBridge Js
-@inject IconService Icons
-@inject McpBridge Mcp
 @implements IDisposable
 
 @if (!_ready)
@@ -18,10 +16,6 @@
         <div class="brand" title="@L["Homelab Diagram"]">
             <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="5" rx="1.2"/><rect x="13.5" y="15.5" width="7" height="5" rx="1.2"/><rect x="3.5" y="15.5" width="7" height="5" rx="1.2"/><path d="M7 8.5v7M7 12h10v3.5"/></g></svg>
             <span class="brand-name">@L["Homelab Diagram"]</span>
-            @if (BuildInfo.IsPreview)
-            {
-                <PreviewBadge />
-            }
             @* fixed width: a longer or shorter name never moves the buttons *@
             <span class="file-name" title="@(State.FileName ?? L["{0} · not saved to a file yet", State.Project.Meta.Title])">
                 <span class="file-text">@(State.FileName ?? State.Project.Meta.Title)</span>
@@ -82,12 +76,7 @@
                         <button type="button" role="menuitem" class="menu-item" disabled="@(!State.Project.Links.Any(c => c.Manual))" @onclick="() => More(ResetRoutes)"><span>@L["Reset all link routes"]</span></button>
                         <div class="menu-sep" role="separator"></div>
                         <button type="button" role="menuitem" class="menu-item" @onclick="() => More(() => { _keys = true; return Task.CompletedTask; })"><span>@L["Keyboard and mouse"]</span><kbd>?</kbd></button>
-                        @* about this build: its version, and the way to the other one (a new tab, so nothing here is left behind) *@
                         <div class="menu-sep" role="separator"></div>
-                        <a role="menuitem" class="menu-item" href="@(BuildInfo.IsPreview ? BuildInfo.ReleaseUrl : BuildInfo.PreviewUrl)" target="_blank" rel="noopener" @onclick="() => _more = false">
-                            <span>@(BuildInfo.IsPreview ? L["Open the release version"] : L["Try the preview of the next version"])</span>
-                            <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17.5 14v4a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8A1.5 1.5 0 0 1 6 6.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        </a>
                         <p class="menu-version">@(BuildInfo.Commit is { } commit ? L["Version {0} ({1})", BuildInfo.Version, commit] : L["Version {0}", BuildInfo.Version])</p>
                     </div>
                 }
@@ -149,7 +138,7 @@
     @* both views stay on the page, so switching keeps the canvas's pan and zoom and the list's filter and sort *@
     <main class="canvas-wrap" hidden="@State.InInventory">
         <Canvas @ref="_canvas" Active="!State.InInventory" OnLoadExample="LoadExample" OnOpen="Open" ShellKey="ShellKey" ZoomChanged="z => { _zoom = z; StateHasChanged(); }"
-                ReleaseCopy="@_releaseCopy?.Name" OnOpenReleaseCopy="OpenReleaseCopy" OnStartList="StartList" />
+                OnStartList="StartList" />
     </main>
     <main class="inventory-wrap" hidden="@(!State.InInventory)">
         <InventoryView @ref="_inventory" Active="State.InInventory" OnShow="ShowInDiagram" OnEditSelected="EditSelected" OnImport="ImportDeviceList"
@@ -180,26 +169,6 @@
             <span class="muted">@StatusText</span>
         }
         <span class="spacer"></span>
-        @* an AI assistant over MCP (the local server, or a hosted one with a token): connect it, or see that it is in and end that *@
-        @if (Mcp.Enabled)
-        {
-            @if (Mcp.Allowed)
-            {
-                <span class="status-assistant" title="@L["An AI assistant can read and change this diagram until you disconnect or close the tab."]">
-                    <span class="status-dot" aria-hidden="true"></span>
-                    <span>@(Mcp.Working ? L["Assistant working…"] : L["Assistant connected"])</span>
-                    <button type="button" class="link-btn" @onclick="Mcp.DisconnectAsync">@L["Disconnect"]</button>
-                </span>
-            }
-            else
-            {
-                <button type="button" class="link-btn" @onclick="() => _assistant = true" title="@L["Let an AI assistant such as Claude Code build and change this diagram with you"]">@L["Connect an assistant"]</button>
-            }
-        }
-        @if (_serverDown)
-        {
-            <span class="status-warn" title="@L["The local server stopped. The editor keeps working; saving and exporting still work."]">@L["Server stopped"]</span>
-        }
         <span class="muted">@(Files.LastAutosave is { } t ? L["Autosaved {0}", t.ToString("T")] : L["Autosave on"])</span>
     </footer>
 </div>
@@ -207,10 +176,6 @@
 <IconPicker />
 <ExportDialog @bind-Open="_export" />
 <ConfirmDialog @ref="_confirm" />
-<AssistantDialog @bind-Open="_assistant" />
-@* the assistant's first call asks here; a dialog of its own, so it never answers a question the editor is asking. After the
-   Connect dialog, so it shows on top of it: that is open while the user sets the assistant up *@
-<ConfirmDialog @ref="_consent" />
 <ShortcutsDialog @bind-Open="_keys" />
 <ImportReportDialog @bind-Open="_importReport" Warnings="Files.ImportWarnings" FileName="@(Files.ImportedFrom ?? "inventory.yaml")" />
 <ChangeTypeDialog Templates="HomelabDiagram.Core.Templates.TemplateSet.BuiltIn" />
@@ -226,11 +191,9 @@
     private string? _deviceListFile;
     /// <summary>Left sidebar tab: "add" (palette) or "outline".</summary>
     private string _leftTab = "add";
-    private ConfirmDialog? _confirm, _consent;
-    private bool _assistant;
+    private ConfirmDialog? _confirm;
     private double _zoom = 0.6;
     private bool _export;
-    private bool _serverDown;
     private bool _more, _keys, _importReport;
     private ElementReference _editorEl;
     /// <summary>False until the autosave is restored, so nothing can be clicked that the restore would overwrite.</summary>
@@ -255,35 +218,14 @@
         if (!await Files.RestoreAsync())
         {
             Files.New();
-            // the preview's first start: the release's diagram can open here as a copy
-            _releaseCopy = await Files.FindReleaseCopyAsync();
         }
         _ready = true;
-    }
-
-    /// <summary>The release's autosave, offered on the start screen of the preview until it is opened.</summary>
-    private ProjectFiles.ReleaseCopy? _releaseCopy;
-
-    private async Task OpenReleaseCopy()
-    {
-        if (_releaseCopy is not { } copy) return;
-        if (!await ConfirmDiscardAsync(N("Opening the copy from the release version"))) return;
-        await Files.OpenReleaseCopyAsync(copy);
-        _releaseCopy = null;
-        State.Notify(L["Opened a copy of “{0}” from the release version. Changes here stay in the preview.", copy.Name]);
-        await Task.Delay(30);
-        await FitCanvas();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!_ready || _ref is not null) return;
         _ref = DotNetObjectReference.Create(this);
-        await Js.InvokeVoid("connectLifetime", _ref);
-        Mcp.AskConsent = AskConsentAsync;
-        Mcp.Changed += Refresh;
-        Mcp.Added += ShowAdded;
-        await Mcp.StartAsync();
         var panels = await Js.Invoke<PanelState>("initPanels", _editorEl, _ref);
         (_leftPick, _leftPickTight, _rightPick) = (panels.LeftCollapsed, panels.LeftCollapsedTight, panels.RightCollapsed);
         FitPanels(panels.Width, panels.Left, panels.Right);
@@ -296,14 +238,6 @@
             await Task.Delay(30);
             if (_canvas is not null) await _canvas.FitAsync();
         }
-    }
-
-    [JSInvokable]
-    public void OnServerStatus(bool up)
-    {
-        if (_serverDown == !up) return;
-        _serverDown = !up;
-        Refresh();
     }
 
     private void Refresh()
@@ -321,27 +255,7 @@
     {
         State.Changed -= Refresh;
         Files.StatusChanged -= Refresh;
-        Mcp.Changed -= Refresh;
-        Mcp.Added -= ShowAdded;
         _ref?.Dispose();
-    }
-
-    /// <summary>Cards the assistant added: in sight, as after an import (the view fits when one is outside it).</summary>
-    private void ShowAdded(IReadOnlyList<string> ids) => _ = InvokeAsync(async () =>
-    {
-        await Task.Delay(30);   // drawn first
-        if (_canvas is not null) await _canvas.ShowAddedAsync(ids);
-    });
-
-    /// <summary>An assistant's first call in this tab: may it read and change the diagram? True = Allow.</summary>
-    private async Task<bool> AskConsentAsync(string? client, CancellationToken ct)
-    {
-        if (_consent is not { } dialog) return false;
-        var message = L["An AI assistant wants to read and change this diagram. What it reads is sent to that assistant's provider."].Value;
-        if (!string.IsNullOrWhiteSpace(client)) message += " " + L["It connects as {0}.", client];
-        var answer = dialog.AskAsync(L["Allow an AI assistant?"], message, L["Allow"], cancel: L["Not now"]);
-        using var _ = ct.Register(() => InvokeAsync(dialog.Dismiss));
-        return await answer == ConfirmDialog.ConfirmResult.Primary;
     }
 
     private bool ShellKey(string key, bool ctrl, bool shift)
@@ -417,7 +331,6 @@
         }
         if (!await ConfirmDiscardAsync(N("Opening a project from the clipboard"))) return;
         State.Load(p, null);
-        await Icons.FetchMissingAsync();
         await Task.Delay(30);
         await FitCanvas();
     }

@@ -93,7 +93,7 @@
       "ip": "192.168.178.1",
       "os": "FRITZ!OS 8",
       "icons": [
-        "avm-fritzbox"
+        "glyph-app"
       ],
       "vlan": "lan",
       "showPortRow": true,
@@ -205,7 +205,7 @@
       "ip": "192.168.178.2",
       "os": "Raspberry Pi OS 12",
       "icons": [
-        "raspberry-pi"
+        "glyph-app"
       ],
       "vlan": "lan",
       "ports": [
@@ -224,12 +224,12 @@
       ],
       "services": [
         {
-          "icon": "pi-hole",
+          "icon": "glyph-block",
           "name": "Pi-hole",
           "note": "DNS for the LAN"
         },
         {
-          "icon": "wireguard",
+          "icon": "glyph-shield",
           "name": "WireGuard",
           "note": "to the VPS · 10.8.0.2"
         }
@@ -243,7 +243,7 @@
       "type": "DOCKER",
       "name": "Home Assistant",
       "icons": [
-        "home-assistant-alt"
+        "glyph-app"
       ],
       "internal": "homeassistant",
       "note": "Zigbee through the USB stick"
@@ -260,7 +260,7 @@
       "ip": "192.168.178.3",
       "os": "DSM 7.2",
       "icons": [
-        "synology"
+        "glyph-hdd"
       ],
       "vlan": "lan",
       "ports": [
@@ -271,7 +271,7 @@
       ],
       "services": [
         {
-          "icon": "synology",
+          "icon": "glyph-hdd",
           "name": "Hyper Backup",
           "note": "nightly → Storage Box"
         }
@@ -304,7 +304,7 @@
       "type": "DOCKER",
       "name": "Jellyfin",
       "icons": [
-        "jellyfin"
+        "glyph-app"
       ],
       "internal": "jellyfin",
       "exposure": "local"
@@ -330,7 +330,7 @@
       "type": "DOCKER",
       "name": "Vaultwarden",
       "icons": [
-        "vaultwarden"
+        "glyph-app"
       ],
       "host": "vault",
       "exposure": "public"
@@ -391,7 +391,7 @@
       "ip": "192.168.178.20",
       "os": "Windows 11",
       "icons": [
-        "windows-11"
+        "glyph-desktop"
       ],
       "vlan": "lan",
       "ports": [
@@ -411,7 +411,7 @@
       "type": "laptop",
       "os": "macOS",
       "icons": [
-        "apple-light"
+        "glyph-app"
       ],
       "vlan": "lan"
     },
@@ -450,7 +450,7 @@
       "name": "printer",
       "type": "printer",
       "icons": [
-        "printer"
+        "glyph-app"
       ],
       "vlan": "lan"
     },
@@ -464,7 +464,7 @@
       "type": "UPS",
       "model": "APC Back-UPS 700",
       "icons": [
-        "apc"
+        "glyph-plug"
       ],
       "config": "shuts the NAS down on battery"
     },
@@ -479,7 +479,7 @@
       "model": "CX22 · 2 vCPU · 4 GB",
       "os": "Debian 12",
       "icons": [
-        "hetzner"
+        "glyph-app"
       ]
     },
     {
@@ -489,7 +489,7 @@
       "type": "APP",
       "name": "Caddy",
       "icons": [
-        "caddy"
+        "glyph-app"
       ],
       "note": "reverse proxy → NAS over WireGuard"
     },
@@ -503,7 +503,7 @@
       "type": "off-site backup",
       "model": "BX11 · 1 TB",
       "icons": [
-        "hetzner"
+        "glyph-app"
       ]
     }
   ],

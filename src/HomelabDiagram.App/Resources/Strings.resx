@@ -375,26 +375,11 @@
   <data name="All {0}" xml:space="preserve">
     <value>All {0}</value>
   </data>
-  <data name="Allow" xml:space="preserve">
-    <value>Allow</value>
-  </data>
-  <data name="Allow an AI assistant?" xml:space="preserve">
-    <value>Allow an AI assistant?</value>
-  </data>
   <data name="Already up to date" xml:space="preserve">
     <value>Already up to date</value>
   </data>
   <data name="Also" xml:space="preserve">
     <value>Also</value>
-  </data>
-  <data name="An AI assistant can build and change this diagram with you: it reads it and adds devices, networks and links while you watch. You can undo each change." xml:space="preserve">
-    <value>An AI assistant can build and change this diagram with you: it reads it and adds devices, networks and links while you watch. You can undo each change.</value>
-  </data>
-  <data name="An AI assistant can read and change this diagram until you disconnect or close the tab." xml:space="preserve">
-    <value>An AI assistant can read and change this diagram until you disconnect or close the tab.</value>
-  </data>
-  <data name="An AI assistant wants to read and change this diagram. What it reads is sent to that assistant's provider." xml:space="preserve">
-    <value>An AI assistant wants to read and change this diagram. What it reads is sent to that assistant's provider.</value>
   </data>
   <data name="An app or package running on the device itself" xml:space="preserve">
     <value>An app or package running on the device itself</value>
@@ -404,12 +389,6 @@
   </data>
   <data name="Another place with its own internet: parents, office, holiday home" xml:space="preserve">
     <value>Another place with its own internet: parents, office, holiday home</value>
-  </data>
-  <data name="Any MCP client that connects over HTTP, with the token as Authorization: Bearer: {0}" xml:space="preserve">
-    <value>Any MCP client that connects over HTTP, with the token as Authorization: Bearer: {0}</value>
-  </data>
-  <data name="Any MCP client that connects over HTTP: {0}" xml:space="preserve">
-    <value>Any MCP client that connects over HTTP: {0}</value>
   </data>
   <data name="Any device can hold it. Add another device first." xml:space="preserve">
     <value>Any device can hold it. Add another device first.</value>
@@ -434,75 +413,6 @@
   </data>
   <data name="Arrow" xml:space="preserve">
     <value>Arrow</value>
-  </data>
-  <data name="Assistant connected" xml:space="preserve">
-    <value>Assistant connected</value>
-  </data>
-  <data name="Assistant working…" xml:space="preserve">
-    <value>Assistant working…</value>
-  </data>
-  <data name="Assistant: add area {0}" xml:space="preserve">
-    <value>Assistant: add area {0}</value>
-  </data>
-  <data name="Assistant: add device {0}" xml:space="preserve">
-    <value>Assistant: add device {0}</value>
-  </data>
-  <data name="Assistant: add group {0}" xml:space="preserve">
-    <value>Assistant: add group {0}</value>
-  </data>
-  <data name="Assistant: add item {0}" xml:space="preserve">
-    <value>Assistant: add item {0}</value>
-  </data>
-  <data name="Assistant: add network {0}" xml:space="preserve">
-    <value>Assistant: add network {0}</value>
-  </data>
-  <data name="Assistant: add note" xml:space="preserve">
-    <value>Assistant: add note</value>
-  </data>
-  <data name="Assistant: add or update {0} devices" xml:space="preserve">
-    <value>Assistant: add or update {0} devices</value>
-  </data>
-  <data name="Assistant: add zone {0}" xml:space="preserve">
-    <value>Assistant: add zone {0}</value>
-  </data>
-  <data name="Assistant: arrange the diagram" xml:space="preserve">
-    <value>Assistant: arrange the diagram</value>
-  </data>
-  <data name="Assistant: arrange {0}" xml:space="preserve">
-    <value>Assistant: arrange {0}</value>
-  </data>
-  <data name="Assistant: change network {0}" xml:space="preserve">
-    <value>Assistant: change network {0}</value>
-  </data>
-  <data name="Assistant: change {0}" xml:space="preserve">
-    <value>Assistant: change {0}</value>
-  </data>
-  <data name="Assistant: connect {0} to {1}" xml:space="preserve">
-    <value>Assistant: connect {0} to {1}</value>
-  </data>
-  <data name="Assistant: delete {0}" xml:space="preserve">
-    <value>Assistant: delete {0}</value>
-  </data>
-  <data name="Assistant: delete {0} and {1} more" xml:space="preserve">
-    <value>Assistant: delete {0} and {1} more</value>
-  </data>
-  <data name="Assistant: move {0} into {1}" xml:space="preserve">
-    <value>Assistant: move {0} into {1}</value>
-  </data>
-  <data name="Assistant: reset the route of {0}" xml:space="preserve">
-    <value>Assistant: reset the route of {0}</value>
-  </data>
-  <data name="Assistant: route {0}" xml:space="preserve">
-    <value>Assistant: route {0}</value>
-  </data>
-  <data name="Assistant: run a command" xml:space="preserve">
-    <value>Assistant: run a command</value>
-  </data>
-  <data name="Assistant: run {0} commands" xml:space="preserve">
-    <value>Assistant: run {0} commands</value>
-  </data>
-  <data name="Assistant: {0}" xml:space="preserve">
-    <value>Assistant: {0}</value>
   </data>
   <data name="At the end" xml:space="preserve">
     <value>At the end</value>
@@ -554,12 +464,6 @@
   </data>
   <data name="Broken references, duplicate IPs and IPs outside their subnet" xml:space="preserve">
     <value>Broken references, duplicate IPs and IPs outside their subnet</value>
-  </data>
-  <data name="Built from main ({0}). Things may break; your diagrams here are stored separately from the release version." xml:space="preserve">
-    <value>Built from main ({0}). Things may break; your diagrams here are stored separately from the release version.</value>
-  </data>
-  <data name="Built from main. Things may break; your diagrams here are stored separately from the release version." xml:space="preserve">
-    <value>Built from main. Things may break; your diagrams here are stored separately from the release version.</value>
   </data>
   <data name="Built in" xml:space="preserve">
     <value>Built in</value>
@@ -641,12 +545,6 @@
   </data>
   <data name="Choose the columns to show" xml:space="preserve">
     <value>Choose the columns to show</value>
-  </data>
-  <data name="Claude Code: run this in a terminal" xml:space="preserve">
-    <value>Claude Code: run this in a terminal</value>
-  </data>
-  <data name="Claude Desktop: add this to claude_desktop_config.json" xml:space="preserve">
-    <value>Claude Desktop: add this to claude_desktop_config.json</value>
   </data>
   <data name="Clear the filter" xml:space="preserve">
     <value>Clear the filter</value>
@@ -747,9 +645,6 @@
   <data name="Connect a cable" xml:space="preserve">
     <value>Connect a cable</value>
   </data>
-  <data name="Connect an assistant" xml:space="preserve">
-    <value>Connect an assistant</value>
-  </data>
   <data name="Connect to…" xml:space="preserve">
     <value>Connect to…</value>
   </data>
@@ -761,9 +656,6 @@
   </data>
   <data name="Connected {0}: {1}." xml:space="preserve">
     <value>Connected {0}: {1}.</value>
-  </data>
-  <data name="Connecting…" xml:space="preserve">
-    <value>Connecting…</value>
   </data>
   <data name="Console" xml:space="preserve">
     <value>Console</value>
@@ -782,9 +674,6 @@
   </data>
   <data name="Container (CT)" xml:space="preserve">
     <value>Container (CT)</value>
-  </data>
-  <data name="Copied" xml:space="preserve">
-    <value>Copied</value>
   </data>
   <data name="Copied the table. Paste it into your wiki." xml:space="preserve">
     <value>Copied the table. Paste it into your wiki.</value>
@@ -813,14 +702,8 @@
   <data name="Could not add the image ({0})." xml:space="preserve">
     <value>Could not add the image ({0}).</value>
   </data>
-  <data name="Could not download “{0}”. Check your connection and try again." xml:space="preserve">
-    <value>Could not download “{0}”. Check your connection and try again.</value>
-  </data>
   <data name="Could not load the example: {0}" xml:space="preserve">
     <value>Could not load the example: {0}</value>
-  </data>
-  <data name="Could not load the icon list ({0}). Built-in icons and your own images still work." xml:space="preserve">
-    <value>Could not load the icon list ({0}). Built-in icons and your own images still work.</value>
   </data>
   <data name="Could not open {0}: {1}" xml:space="preserve">
     <value>Could not open {0}: {1}</value>
@@ -1007,9 +890,6 @@
   </data>
   <data name="Discard changes" xml:space="preserve">
     <value>Discard changes</value>
-  </data>
-  <data name="Disconnect" xml:space="preserve">
-    <value>Disconnect</value>
   </data>
   <data name="Disk" xml:space="preserve">
     <value>Disk</value>
@@ -1560,9 +1440,6 @@
   <data name="It can't be moved, resized or box-selected on the canvas. Click the lock beside it to select it." xml:space="preserve">
     <value>It can't be moved, resized or box-selected on the canvas. Click the lock beside it to select it.</value>
   </data>
-  <data name="It connects as {0}." xml:space="preserve">
-    <value>It connects as {0}.</value>
-  </data>
   <data name="It gets Wi-Fi from {0}." xml:space="preserve">
     <value>It gets Wi-Fi from {0}.</value>
   </data>
@@ -1704,9 +1581,6 @@
   <data name="Legend" xml:space="preserve">
     <value>Legend</value>
   </data>
-  <data name="Let an AI assistant such as Claude Code build and change this diagram with you" xml:space="preserve">
-    <value>Let an AI assistant such as Claude Code build and change this diagram with you</value>
-  </data>
   <data name="Let go of the selected ports, then of the card" xml:space="preserve">
     <value>Let go of the selected ports, then of the card</value>
   </data>
@@ -1781,9 +1655,6 @@
   </data>
   <data name="Loading the example" xml:space="preserve">
     <value>Loading the example</value>
-  </data>
-  <data name="Loading the icon list…" xml:space="preserve">
-    <value>Loading the icon list…</value>
   </data>
   <data name="Local name" xml:space="preserve">
     <value>Local name</value>
@@ -2097,9 +1968,6 @@
   <data name="Normal (48 px, like RJ45)" xml:space="preserve">
     <value>Normal (48 px, like RJ45)</value>
   </data>
-  <data name="Not now" xml:space="preserve">
-    <value>Not now</value>
-  </data>
   <data name="Not set" xml:space="preserve">
     <value>Not set</value>
   </data>
@@ -2199,9 +2067,6 @@
   <data name="Open a .homelab.json file (Ctrl+O)" xml:space="preserve">
     <value>Open a .homelab.json file (Ctrl+O)</value>
   </data>
-  <data name="Open a copy of your diagram from the release version" xml:space="preserve">
-    <value>Open a copy of your diagram from the release version</value>
-  </data>
   <data name="Open a project file" xml:space="preserve">
     <value>Open a project file</value>
   </data>
@@ -2217,23 +2082,14 @@
   <data name="Open the link" xml:space="preserve">
     <value>Open the link</value>
   </data>
-  <data name="Open the release version" xml:space="preserve">
-    <value>Open the release version</value>
-  </data>
   <data name="Open {0} in a new tab" xml:space="preserve">
     <value>Open {0} in a new tab</value>
-  </data>
-  <data name="Opened a copy of “{0}” from the release version. Changes here stay in the preview." xml:space="preserve">
-    <value>Opened a copy of “{0}” from the release version. Changes here stay in the preview.</value>
   </data>
   <data name="Opening a project from the clipboard" xml:space="preserve">
     <value>Opening a project from the clipboard</value>
   </data>
   <data name="Opening another file" xml:space="preserve">
     <value>Opening another file</value>
-  </data>
-  <data name="Opening the copy from the release version" xml:space="preserve">
-    <value>Opening the copy from the release version</value>
   </data>
   <data name="Operating system" xml:space="preserve">
     <value>Operating system</value>
@@ -2264,9 +2120,6 @@
   </data>
   <data name="Other (USB, serial, fiber…)" xml:space="preserve">
     <value>Other (USB, serial, fiber…)</value>
-  </data>
-  <data name="Other assistants" xml:space="preserve">
-    <value>Other assistants</value>
   </data>
   <data name="Other device" xml:space="preserve">
     <value>Other device</value>
@@ -2451,12 +2304,6 @@
   <data name="Powerline link" xml:space="preserve">
     <value>Powerline link</value>
   </data>
-  <data name="Preview" xml:space="preserve">
-    <value>Preview</value>
-  </data>
-  <data name="Preview of the next version" xml:space="preserve">
-    <value>Preview of the next version</value>
-  </data>
   <data name="Printer, camera or any other box with a network port" xml:space="preserve">
     <value>Printer, camera or any other box with a network port</value>
   </data>
@@ -2501,12 +2348,6 @@
   </data>
   <data name="Put in a zone" xml:space="preserve">
     <value>Put in a zone</value>
-  </data>
-  <data name="Put in the full path to HomelabDiagram.Server in your download (HomelabDiagram.Server.exe on Windows): Claude Desktop starts it, and it passes Claude's calls on to this editor." xml:space="preserve">
-    <value>Put in the full path to HomelabDiagram.Server in your download (HomelabDiagram.Server.exe on Windows): Claude Desktop starts it, and it passes Claude's calls on to this editor.</value>
-  </data>
-  <data name="Put in the token that is set as HOMELAB_MCP_TOKEN on the server." xml:space="preserve">
-    <value>Put in the token that is set as HOMELAB_MCP_TOKEN on the server.</value>
   </data>
   <data name="Put them on" xml:space="preserve">
     <value>Put them on</value>
@@ -2835,14 +2676,8 @@
   <data name="Server / hypervisor" xml:space="preserve">
     <value>Server / hypervisor</value>
   </data>
-  <data name="Server stopped" xml:space="preserve">
-    <value>Server stopped</value>
-  </data>
   <data name="Servers and storage" xml:space="preserve">
     <value>Servers and storage</value>
-  </data>
-  <data name="Service icons come from the dashboard-icons collection. Your own images work too (SVG, PNG, JPG, WebP, ICO). A chosen icon is saved in the project file." xml:space="preserve">
-    <value>Service icons come from the dashboard-icons collection. Your own images work too (SVG, PNG, JPG, WebP, ICO). A chosen icon is saved in the project file.</value>
   </data>
   <data name="Services" xml:space="preserve">
     <value>Services</value>
@@ -3189,9 +3024,6 @@
   <data name="The file is from a newer version of the editor (template format {0}; this version reads format {1}). Update the editor to use it." xml:space="preserve">
     <value>The file is from a newer version of the editor (template format {0}; this version reads format {1}). Update the editor to use it.</value>
   </data>
-  <data name="The file is in ~/Library/Application Support/Claude on macOS, %APPDATA%\Claude on Windows and ~/.config/Claude on Linux; Claude Desktop opens it under Settings → Developer → Edit Config. Keep the servers listed there already, then quit Claude Desktop completely and start it again." xml:space="preserve">
-    <value>The file is in ~/Library/Application Support/Claude on macOS, %APPDATA%\Claude on Windows and ~/.config/Claude on Linux; Claude Desktop opens it under Settings → Developer → Edit Config. Keep the servers listed there already, then quit Claude Desktop completely and start it again.</value>
-  </data>
   <data name="The file is not valid JSON (line {0})." xml:space="preserve">
     <value>The file is not valid JSON (line {0}).</value>
   </data>
@@ -3200,9 +3032,6 @@
   </data>
   <data name="The filter looks at names, IP addresses, hostnames, networks, types, exposure (public, LAN, VPN), tags, field values and app names." xml:space="preserve">
     <value>The filter looks at names, IP addresses, hostnames, networks, types, exposure (public, LAN, VPN), tags, field values and app names.</value>
-  </data>
-  <data name="The first time the assistant uses the diagram, this tab asks you to allow it. What it reads is sent to that assistant's provider." xml:space="preserve">
-    <value>The first time the assistant uses the diagram, this tab asks you to allow it. What it reads is sent to that assistant's provider.</value>
   </data>
   <data name="The hostname comes from Public host and Local name: show those columns to change it." xml:space="preserve">
     <value>The hostname comes from Public host and Local name: show those columns to change it.</value>
@@ -3234,9 +3063,6 @@
   <data name="The list is for reading: click Edit to delete rows." xml:space="preserve">
     <value>The list is for reading: click Edit to delete rows.</value>
   </data>
-  <data name="The local server stopped. The editor keeps working; saving and exporting still work." xml:space="preserve">
-    <value>The local server stopped. The editor keeps working; saving and exporting still work.</value>
-  </data>
   <data name="The location is the area the card is drawn in: drag the card into another area in the diagram." xml:space="preserve">
     <value>The location is the area the card is drawn in: drag the card into another area in the diagram.</value>
   </data>
@@ -3258,17 +3084,11 @@
   <data name="The same name and value on every selected one; an empty value removes the field." xml:space="preserve">
     <value>The same name and value on every selected one; an empty value removes the field.</value>
   </data>
-  <data name="The server didn't accept the token. Enter the one set as HOMELAB_MCP_TOKEN on the server." xml:space="preserve">
-    <value>The server didn't accept the token. Enter the one set as HOMELAB_MCP_TOKEN on the server.</value>
-  </data>
   <data name="The storage pools of {0} are items in a Storage zone on {1}: move them if you like." xml:space="preserve">
     <value>The storage pools of {0} are items in a Storage zone on {1}: move them if you like.</value>
   </data>
   <data name="The storage pools under &quot;{0}&quot; are items in a Storage zone on {1}: move them if they belong elsewhere." xml:space="preserve">
     <value>The storage pools under "{0}" are items in a Storage zone on {1}: move them if they belong elsewhere.</value>
-  </data>
-  <data name="The token set as HOMELAB_MCP_TOKEN on the server. This browser keeps it, so you enter it once." xml:space="preserve">
-    <value>The token set as HOMELAB_MCP_TOKEN on the server. This browser keeps it, so you enter it once.</value>
   </data>
   <data name="The {0} shown" xml:space="preserve">
     <value>The {0} shown</value>
@@ -3302,15 +3122,6 @@
   </data>
   <data name="This item needs a container." xml:space="preserve">
     <value>This item needs a container.</value>
-  </data>
-  <data name="This server needs its MCP token" xml:space="preserve">
-    <value>This server needs its MCP token</value>
-  </data>
-  <data name="This tab is connected with the server's token." xml:space="preserve">
-    <value>This tab is connected with the server's token.</value>
-  </data>
-  <data name="This tab lets the assistant in until you click Disconnect in the status bar or close the tab." xml:space="preserve">
-    <value>This tab lets the assistant in until you click Disconnect in the status bar or close the tab.</value>
   </data>
   <data name="Tick a range of rows" xml:space="preserve">
     <value>Tick a range of rows</value>
@@ -3363,9 +3174,6 @@
   <data name="Trunk port" xml:space="preserve">
     <value>Trunk port</value>
   </data>
-  <data name="Try the preview of the next version" xml:space="preserve">
-    <value>Try the preview of the next version</value>
-  </data>
   <data name="Tunnel" xml:space="preserve">
     <value>Tunnel</value>
   </data>
@@ -3392,9 +3200,6 @@
   </data>
   <data name="Undo {0} (Ctrl+Z)" xml:space="preserve">
     <value>Undo {0} (Ctrl+Z)</value>
-  </data>
-  <data name="Undone: {0}" xml:space="preserve">
-    <value>Undone: {0}</value>
   </data>
   <data name="Unknown network" xml:space="preserve">
     <value>Unknown network</value>
@@ -3543,9 +3348,6 @@
   <data name="Write the network part like {0}" xml:space="preserve">
     <value>Write the network part like {0}</value>
   </data>
-  <data name="Your diagram “{0}” is in the release version. The preview keeps its diagrams separately, so the original stays as it is." xml:space="preserve">
-    <value>Your diagram “{0}” is in the release version. The preview keeps its diagrams separately, so the original stays as it is.</value>
-  </data>
   <data name="Your domain" xml:space="preserve">
     <value>Your domain</value>
   </data>
@@ -3656,9 +3458,6 @@
   </data>
   <data name="its parent “{0}” is the row itself" xml:space="preserve">
     <value>its parent “{0}” is the row itself</value>
-  </data>
-  <data name="jellyfin, proxmox, unifi…" xml:space="preserve">
-    <value>jellyfin, proxmox, unifi…</value>
   </data>
   <data name="line width = speed" xml:space="preserve">
     <value>line width = speed</value>
@@ -4020,7 +3819,7 @@
   <data name="“{0}” isn't an IP address." xml:space="preserve">
     <value>“{0}” isn't an IP address.</value>
   </data>
-  <data name="…" xml:space="preserve">
-    <value>…</value>
+  <data name="Use a built-in icon or your own image (SVG, PNG, JPG, WebP, ICO). Your own image is saved in the project file." xml:space="preserve">
+    <value>Use a built-in icon or your own image (SVG, PNG, JPG, WebP, ICO). Your own image is saved in the project file.</value>
   </data>
 </root>

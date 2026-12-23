@@ -12,7 +12,7 @@ namespace HomelabDiagram.Core.Model;
 /// </summary>
 public static class ProjectSchema
 {
-    private const string Base = "https://raw.githubusercontent.com/Goblinmine/homelab-diagram/main/schema/";
+    private const string Base = "https://raw.githubusercontent.com/ruskicoder/homelab-diagram/main/schema/";
 
     public const string Id = Base + "homelab-diagram.schema.json";
 

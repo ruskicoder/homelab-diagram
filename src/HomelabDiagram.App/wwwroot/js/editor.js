@@ -1,5 +1,5 @@
 // Browser side of the editor: pan/zoom, pointer forwarding (one .NET call per frame),
-// keyboard, palette drops, files, IndexedDB autosave, PNG export and the local server heartbeat.
+// keyboard, palette drops, files, IndexedDB autosave, PNG export.
 
 let view = { x: 40, y: 40, k: 0.6 };
 let svg, viewport, dotnet;
@@ -788,7 +788,7 @@ export function comboShow(list) {
 }
 
 /** Shown columns and sort of the inventory (this browser only). */
-const INVENTORY_KEY = channel() === 'next' ? 'homelab-diagram-next.inventory' : 'inventory';
+const INVENTORY_KEY = 'inventory';
 
 export function loadInventoryPrefs() {
   try { return JSON.parse(localStorage.getItem(INVENTORY_KEY) ?? 'null'); } catch { return null; }
@@ -1049,19 +1049,9 @@ export async function fontsReady() {
   await document.fonts.ready;
 }
 
-// ---------------------------------------------------------------- storage channel, IndexedDB (autosave)
+// ---------------------------------------------------------------- IndexedDB (autosave)
 
-/** "next" in the preview of main (next/ on GitHub Pages), else "release"; scripts/build-pages.sh sets it in index.html.
- *  The preview shares its origin with the release, so it keeps its autosave and settings under its own names
- *  (the release keeps the names it always had) and only ever reads the release's autosave. */
-function channel() {
-  return document.querySelector('meta[name="hd-channel"]')?.content === 'next' ? 'next' : 'release';
-}
-
-export function buildChannel() { return channel(); }
-
-const RELEASE_DB = 'homelab-diagram';
-const DB_NAME = channel() === 'next' ? 'homelab-diagram-next' : RELEASE_DB;
+const DB_NAME = 'homelab-diagram';
 
 function db() {
   return new Promise((ok, fail) => {
@@ -1091,140 +1081,9 @@ export async function idbSet(key, value) {
   });
 }
 
-/** The preview only: a value from the release's database (its autosave, to open a copy). Read-only: a database
- *  that does not exist is not created, and the connection is closed again. Null when there is nothing. */
-export async function idbGetRelease(key) {
-  if (DB_NAME === RELEASE_DB) return null;
-  const d = await new Promise(ok => {
-    const req = indexedDB.open(RELEASE_DB);
-    req.onupgradeneeded = () => req.transaction.abort();   // it did not exist: aborting leaves no database behind
-    req.onsuccess = () => ok(req.result);
-    req.onerror = () => ok(null);
-  });
-  if (!d) return null;
-  try {
-    if (!d.objectStoreNames.contains('kv')) return null;
-    return await new Promise(ok => {
-      const r = d.transaction('kv', 'readonly').objectStore('kv').get(key);
-      r.onsuccess = () => ok(r.result ?? null);
-      r.onerror = () => ok(null);
-    });
-  } finally {
-    d.close();
-  }
-}
-
-// ---------------------------------------------------------------- local server lifetime
-
-/** Keep a WebSocket open to the local server; it exits ~10 s after the last tab closes.
- *  On static hosting (GitHub Pages) there is no server: nothing to connect, nothing to report. */
-export async function connectLifetime(dotnetRef) {
-  try {
-    const r = await fetch('api/config', { cache: 'no-store' });
-    const cfg = r.ok && (r.headers.get('content-type') ?? '').includes('json') ? await r.json() : null;
-    if (cfg?.mode !== 'local') return;
-  } catch { return; }
-  let delay = 1000;
-  const open = () => {
-    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    let ws;
-    try { ws = new WebSocket(`${proto}//${location.host}/ws/lifetime`); } catch { return; }
-    ws.onopen = () => { delay = 1000; dotnetRef.invokeMethodAsync('OnServerStatus', true); };
-    ws.onclose = () => {
-      dotnetRef.invokeMethodAsync('OnServerStatus', false);
-      setTimeout(open, delay);
-      delay = Math.min(delay * 2, 15000);
-    };
-  };
-  open();
-}
-
-// ---------------------------------------------------------------- MCP: an AI assistant works on this tab's diagram
-
-let mcp = null;   // { ref, ws, delay, timer, paused, open }
-
-/** Hosted mode: the server's MCP token as the user entered it in the Connect dialog; one per origin, as localStorage is. */
-const MCP_TOKEN_KEY = 'homelab-diagram.mcpToken';
-
-function storedMcpToken() {
-  try { return localStorage.getItem(MCP_TOKEN_KEY); } catch { return null; }
-}
-
-function tabState() { return [document.hasFocus(), document.visibilityState === 'visible']; }
-
-/** Connect to the server's MCP socket when /api/config says MCP is on (local mode, or hosted with a token): tool calls
- *  come in as OnMcpMessage, focus and visibility go out as OnMcpFocus, so the server knows which tab to ask. Reconnects
- *  with backoff like connectLifetime. A hosted server wants its token in the hello: without a stored one the socket waits
- *  for mcpUseToken. { mode, url, token } (url: where assistants connect), or null when MCP is off. */
-export async function connectMcp(dotnetRef) {
-  let cfg;
-  try {
-    const r = await fetch('api/config', { cache: 'no-store' });
-    cfg = r.ok && (r.headers.get('content-type') ?? '').includes('json') ? await r.json() : null;
-  } catch { return null; }
-  if (cfg?.mcp !== true) return null;
-  const hosted = cfg.mode === 'hosted';
-  const info = { mode: cfg.mode, url: new URL('mcp', document.baseURI).href, token: hosted ? storedMcpToken() : null };
-  if (mcp) return info;
-  mcp = { ref: dotnetRef, ws: null, delay: 1000, timer: 0, paused: hosted && !info.token, open: null };
-  const report = () => mcp.ref.invokeMethodAsync('OnMcpFocus', ...tabState());
-  window.addEventListener('focus', report);
-  window.addEventListener('blur', report);
-  document.addEventListener('visibilitychange', report);
-  const open = () => {
-    mcp.timer = 0;
-    if (mcp.paused || mcp.ws) return;
-    let ws;
-    try { ws = new WebSocket(new URL('ws/mcp', document.baseURI).href.replace(/^http/, 'ws')); } catch { return; }
-    mcp.ws = ws;
-    ws.onopen = () => { mcp.delay = 1000; mcp.ref.invokeMethodAsync('OnMcpOpen', ...tabState()); };
-    ws.onmessage = e => { if (typeof e.data === 'string') mcp.ref.invokeMethodAsync('OnMcpMessage', e.data); };
-    ws.onclose = () => {
-      if (mcp.ws !== ws) return;   // replaced by a socket with a new token: that one reports
-      mcp.ws = null;
-      mcp.ref.invokeMethodAsync('OnMcpClosed');
-      if (mcp.paused) return;
-      mcp.timer = setTimeout(open, mcp.delay);
-      mcp.delay = Math.min(mcp.delay * 2, 15000);
-    };
-  };
-  mcp.open = open;
-  open();
-  return info;
-}
-
-/** Hosted mode: keep the server's MCP token in this browser and connect again with it (the hello carries it). */
-export function mcpUseToken(token) {
-  if (!mcp) return false;
-  try { localStorage.setItem(MCP_TOKEN_KEY, token); } catch { /* storage blocked: it lasts for this page */ }
-  clearTimeout(mcp.timer);
-  mcp.paused = false;
-  mcp.delay = 1000;
-  const old = mcp.ws;
-  mcp.ws = null;
-  old?.close();
-  mcp.open();
-  return true;
-}
-
-/** Hosted mode: the server refused the token: forget it and stop reconnecting until the user enters another. */
-export function mcpRefused() {
-  if (!mcp) return;
-  mcp.paused = true;
-  clearTimeout(mcp.timer);
-  try { localStorage.removeItem(MCP_TOKEN_KEY); } catch { /* nothing stored */ }
-}
-
-/** Send one wire message; false when the socket isn't open (the server sends a call again after the reconnect). */
-export function mcpSend(text) {
-  if (mcp?.ws?.readyState !== WebSocket.OPEN) return false;
-  mcp.ws.send(text);
-  return true;
-}
-
 // ---------------------------------------------------------------- side panels (resize + collapse, remembered)
 
-const PANEL_KEY = channel() === 'next' ? 'homelab-diagram-next.panels' : 'homelab-diagram.panels';
+const PANEL_KEY = 'homelab-diagram.panels';
 const LIMITS = { left: [180, 420, 232], right: [280, 680, 360] };
 
 function readPanels() {

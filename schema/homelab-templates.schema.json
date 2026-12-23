@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/Goblinmine/homelab-diagram/main/schema/homelab-templates.schema.json",
+  "$id": "https://raw.githubusercontent.com/ruskicoder/homelab-diagram/main/schema/homelab-templates.schema.json",
   "title": "Homelab Diagram templates",
   "description": "Device templates for homelab-diagram (*.templates.json): what the palette adds and Change type applies. Each template has an id, a name, a palette group and the node it makes, written as in a project file (homelab-diagram.schema.json) but without id, parent and position. Templates imported into the editor make a device, an item or an area, and name no network or card. A file with a newer schemaVersion is refused.",
   "type": "object",
