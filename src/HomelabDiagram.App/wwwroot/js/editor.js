@@ -46,6 +46,20 @@ function isChoice(e) {
   return !!t && (t.tagName === 'SELECT' || (t.tagName === 'INPUT' && !TEXT_INPUTS.has(t.type)));
 }
 
+// Dragging from the palette. Listeners on the document, because the content security policy allows no inline handlers.
+document.addEventListener('dragstart', e => {
+  const item = e.target.closest?.('.palette-item[data-key]');
+  if (!item) return;
+  e.dataTransfer.setData('text/x-homelab-preset', item.dataset.key);
+  e.dataTransfer.effectAllowed = 'copy';
+  window.homelabPreset = item.dataset.key;
+});
+document.addEventListener('dragend', e => {
+  if (!e.target.closest?.('.palette-item')) return;
+  window.homelabPreset = null;
+  window.homelabDiagram?.dragEnded?.();
+});
+
 export function init(svgEl, viewportEl, dotnetRef) {
   svg = svgEl;
   viewport = viewportEl;

@@ -128,6 +128,31 @@ try {
   const size = files.length ? (await stat(join(downloads, files[0]))).size : 0;
   if (size < 20000) throw new Error(`the PNG export is only ${size} bytes`);
 
+  // a device dragged from the palette lands on the canvas
+  const rowCount = "document.querySelectorAll('[role=treeitem]').length";
+  await click('Outline');
+  await until('the outline', `${rowCount} > 3`);
+  const before = await evaluate(rowCount);
+  await click('Add');
+  await until('the palette', "!!document.querySelector('.palette-item')");
+  const dragged = await evaluate(`(() => {
+    const item = document.querySelector('.palette-item[data-key]');
+    const canvas = document.querySelector('.canvas-wrap svg:has(.canvas-bg)') ?? document.querySelector('.canvas-wrap svg');
+    const r = canvas.getBoundingClientRect();
+    const dt = new DataTransfer();
+    const at = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width - 60, clientY: r.top + r.height - 60 };
+    item.dispatchEvent(new DragEvent('dragstart', at));
+    const key = window.homelabPreset;
+    canvas.dispatchEvent(new DragEvent('dragover', at));
+    canvas.dispatchEvent(new DragEvent('drop', at));
+    item.dispatchEvent(new DragEvent('dragend', at));
+    return key === item.dataset.key;
+  })()`);
+  if (!dragged) throw new Error('dragging from the palette did not start');
+  await sleep(1500);   // the drop and the autosave
+  await click('Outline');
+  await until('the dropped device in the outline', `${rowCount} > ${before}`, 20);
+
   // the autosave comes back after a reload
   const firstViolations = await violations();
   await page('Page.reload');
