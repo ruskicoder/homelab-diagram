@@ -36,7 +36,9 @@ const chrome = spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', '
   { stdio: 'ignore' });
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const portFile = join(profile, 'DevToolsActivePort');
-for (let i = 0; i < 100 && !(existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n')); i++) await sleep(100);
+const portReady = () => existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n');
+for (let i = 0; i < 600 && !portReady(); i++) await sleep(100);
+if (!portReady()) { chrome.kill(); throw new Error('Chrome did not open its DevTools port within 60 seconds'); }
 const [port, wsPath] = readFileSync(portFile, 'utf8').split('\n');
 
 const ws = new WebSocket(`ws://127.0.0.1:${port}${wsPath}`);
