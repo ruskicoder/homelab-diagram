@@ -1,6 +1,7 @@
 // Browser test of the built site: serves it, drives headless Chrome over the DevTools protocol (no npm packages),
 // and fails on any request outside the site, any content security policy violation or any script error.
 // Usage: node tests/site/smoke.mjs <site-folder> <base-path>
+//        node tests/site/smoke.mjs <https-address-of-the-published-site>
 import { createServer } from 'node:http';
 import { readFile, mkdtemp, readdir, stat } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
@@ -8,8 +9,10 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, normalize, extname } from 'node:path';
 
-const [site, base] = process.argv.slice(2);
-if (!site || !base) throw new Error('usage: smoke.mjs <site-folder> <base-path>');
+const [site, basePath] = process.argv.slice(2);
+const published = /^https:\/\//.test(site ?? '') ? new URL(site) : null;
+if (!published && (!site || !basePath)) throw new Error('usage: smoke.mjs <site-folder> <base-path> | <https-address>');
+const base = published ? published.pathname : basePath;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -23,8 +26,8 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body);
   } catch { res.writeHead(404).end(); }
 });
-await new Promise(ok => server.listen(0, '127.0.0.1', ok));
-const origin = `http://127.0.0.1:${server.address().port}`;
+if (!published) await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+const origin = published ? published.origin : `http://127.0.0.1:${server.address().port}`;
 
 const profile = await mkdtemp(join(tmpdir(), 'chrome-'));
 const downloads = await mkdtemp(join(tmpdir(), 'downloads-'));
@@ -177,7 +180,7 @@ try {
   failed = e;
 } finally {
   chrome.kill();
-  server.close();
+  if (server.listening) server.close();
   ws.close();
 }
 if (failed) { console.error(failed.message); process.exit(1); }
