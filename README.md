@@ -45,6 +45,7 @@ The last command needs Node 24 and Google Chrome.
 The code is a copy of [Goblinmine/homelab-diagram](https://github.com/Goblinmine/homelab-diagram)
 (MIT license, commit `4710990`). See [LICENSE](LICENSE). The Fira fonts have their own license in
 `src/HomelabDiagram.App/wwwroot/fonts`.
+The published site also carries the MIT notices of .NET and YamlDotNet from `notices/`.
 
 Changes from the source:
 

@@ -17,4 +17,11 @@ grep -q "<base href=\"$BASE\" />" dist/site/index.html || { echo "base href not 
 rm -f dist/site/index.html.br dist/site/index.html.gz   # compressed before the base path was set
 cp dist/site/index.html dist/site/404.html
 cp LICENSE dist/site/LICENSE.txt
+# the notices of what the site ships: .NET and YamlDotNet
+cp notices/LICENSE-dotnet.txt notices/LICENSE-YamlDotNet.txt dist/site/
+# the runtime pack's own list of third-party parts, when the restore brought the pack
+third=$(find "${NUGET_PACKAGES:-$HOME/.nuget/packages}" -ipath '*microsoft.netcore.app.runtime*browser-wasm*' \
+  -iname 'THIRD-PARTY-NOTICES.TXT' -print -quit 2>/dev/null || true)
+if [[ -n $third ]]; then cp "$third" dist/site/THIRD-PARTY-NOTICES.txt; echo "third-party notices from $third"
+else echo "no runtime pack notices found"; fi
 touch dist/site/.nojekyll
