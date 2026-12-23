@@ -30,6 +30,12 @@ jobs:
           package-manager-cache: false
       - name: Restore
         run: dotnet restore
+      - name: Vet restored packages (temporary)
+        run: bash vet.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vet
+          path: vet
       - name: Lint (dotnet format)
         run: dotnet format --no-restore --verify-no-changes --severity error
       - name: Test
