@@ -1,0 +1,87 @@
+@using HomelabDiagram.Core.Model
+@* The port's own network (untagged) + tagged VLANs (only networks with a VLAN ID can be tagged).
+   ShowUntagged="false": only the tagged part, where the untagged network is edited next to it (a port table's row). *@
+<fieldset class="vlan-picker">
+    <legend>@Label</legend>
+    @if (Vlans.Count == 0 && AddNetwork.HasDelegate)
+    {
+        <p class="field-hint">@L["No networks yet. Add your LAN to colour this port and its cable; more networks go in the Networks tab."]</p>
+        <div><button type="button" class="btn small" @onclick="AddNetwork">@L["Add LAN and use it here"]</button></div>
+    }
+    else if (Vlans.Count == 0)
+    {
+        <p class="field-hint">@L["Add networks in the Networks tab first."]</p>
+    }
+    else
+    {
+        @if (ShowUntagged)
+        {
+            <div class="field">
+                <label for="@_id">@L["Network"]</label>
+                <select id="@_id" @onchange="UntaggedChanged">
+                    <option value="" selected="@(Untagged is null)">@L["None"]</option>
+                    @foreach (var v in Vlans)
+                    {
+                        <option value="@v.Id" selected="@(v.Id == Untagged)">@Name(v)</option>
+                    }
+                </select>
+                <p class="field-hint">@L["The network devices on this port are in (untagged / access)."]</p>
+            </div>
+        }
+        @if (ShowTagged && Taggable.Count > 0)
+        {
+            <div class="field">
+                @* without the untagged select, the legend names this part *@
+                @if (ShowUntagged)
+                {
+                    <span class="label">@L["Tagged VLANs (trunk)"]</span>
+                }
+                <div class="chips" role="group" aria-label="@L["Tagged VLANs"]">
+                    @foreach (var v in Taggable)
+                    {
+                        var on = Tagged.Contains(v.Id);
+                        <button type="button" class="chip-toggle @(on ? "on" : null)" aria-pressed="@(on ? "true" : "false")"
+                                style="--vlan:@v.Color" @onclick="() => Toggle(v.Id)">
+                            <span class="dot"></span>@Name(v)
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+        else if (ShowTagged && !ShowUntagged)
+        {
+            <p class="field-hint">@L["Only networks with a VLAN ID can be tagged. Give one an ID in the Networks tab."]</p>
+        }
+    }
+</fieldset>
+
+@code {
+    private readonly string _id = "f" + Guid.NewGuid().ToString("N")[..8];
+    [Parameter] public string Label { get; set; } = "Networks";
+    [Parameter] public IReadOnlyList<Vlan> Vlans { get; set; } = [];
+    [Parameter] public string? Untagged { get; set; }
+    [Parameter] public IReadOnlyList<string> Tagged { get; set; } = [];
+    [Parameter] public bool ShowTagged { get; set; } = true;
+    /// <summary>False: only the tagged VLANs. Pass <see cref="Untagged"/> anyway: tagging the untagged network takes it off.</summary>
+    [Parameter] public bool ShowUntagged { get; set; } = true;
+    [Parameter] public EventCallback<(string? Untagged, IReadOnlyList<string> Tagged)> Changed { get; set; }
+    /// <summary>Shown as a button while there are no networks: adds one and uses it on this port.</summary>
+    [Parameter] public EventCallback AddNetwork { get; set; }
+
+    /// <summary>Networks with a VLAN ID, plus anything already tagged (so it can be removed).</summary>
+    private List<Vlan> Taggable => Vlans.Where(v => v.VlanId is not null || Tagged.Contains(v.Id)).ToList();
+
+    private static string Name(Vlan v) => v.VlanId is { } n ? $"{n} · {v.Name}" : v.Name;
+
+    private Task UntaggedChanged(ChangeEventArgs e)
+    {
+        var u = e.Value as string is { Length: > 0 } s ? s : null;
+        return Changed.InvokeAsync((u, Tagged.Where(t => t != u).ToList()));
+    }
+
+    private Task Toggle(string id)
+    {
+        var list = Tagged.Contains(id) ? Tagged.Where(t => t != id).ToList() : Vlans.Select(v => v.Id).Where(v => v == id || Tagged.Contains(v)).ToList();
+        return Changed.InvokeAsync((Untagged == id ? null : Untagged, list));
+    }
+}

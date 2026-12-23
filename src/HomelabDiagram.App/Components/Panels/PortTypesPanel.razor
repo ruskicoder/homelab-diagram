@@ -1,0 +1,154 @@
+@using HomelabDiagram.Core.Model
+@using HomelabDiagram.Core.Commands
+@using HomelabDiagram.Core.Rendering
+@using HomelabDiagram.Core.Templates
+@using HomelabDiagram.App.Services
+@using HomelabDiagram.App.Components.Fields
+@inject EditorState State
+@inject JsBridge Js
+
+@* The project's own kinds of port (HDMI, USB-C, audio…): a picture of the opening drawn inside the jack, a width, and the link a
+   drag from such a port makes. *@
+<section class="panel-section">
+    <div class="section-head">
+        <h3>@L["Port types"] <span class="count">@Types.Count</span></h3>
+        @if (Types.Count > 0)
+        {
+            <button type="button" class="btn ghost small" @onclick="Add">@L["Add port type"]</button>
+        }
+    </div>
+    @if (Types.Count == 0)
+    {
+        <div class="empty-state compact">
+            <svg class="empty-icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14v-3h2v-1h6v1h2v3z"/></g></svg>
+            <h4>@L["No port types yet"]</h4>
+            <p>@L["Your own kinds of port, such as HDMI, USB-C or an audio jack: upload a picture of the opening (an SVG or an image) and it is drawn inside the jack. A drag from such a port makes the link you choose."]</p>
+            @* one primary button: the link types' empty state above has it while they are empty too *@
+            <button type="button" class="btn @(State.Project.LinkTypes.Count > 0 ? "primary" : "")" @onclick="Add">@L["Add first port type"]</button>
+        </div>
+    }
+    @foreach (var t in Types)
+    {
+        var uses = Uses(t.Id);
+        <details class="item" open="@(t.Id == _justAdded)">
+            <summary>
+                @((MarkupString)Sample(t, 0.5))
+                <span class="item-title">@t.Name</span>
+                <span class="item-sub">@(uses switch { 0 => L["not used yet"], 1 => L["1 port"], var n => L["{0} ports", n] })</span>
+            </summary>
+            <div class="item-body">
+                <TextField Label="@L["Name"]" Value="@t.Name" Hint="@L["Shown in a port's Type list"]"
+                           ValueChanged="x => { if (!string.IsNullOrWhiteSpace(x)) Set(t, t with { Name = x.Trim() }); }" />
+                <div class="field">
+                    <span class="label">@L["Picture"]</span>
+                    <div class="port-picture">
+                        @((MarkupString)Sample(t, 1.5))
+                        <button type="button" class="btn ghost small" @onclick="() => Replace(t)">@L["Replace picture…"]</button>
+                    </div>
+                    <p class="field-hint">@L["The opening, drawn inside the jack. Parts in currentColor take the theme's colour."]</p>
+                </div>
+                <SelectField Label="@L["Width"]" Value="@Key(t.Width)" Options="Widths" ValueChanged="x => Set(t, t with { Width = Parse(x, t.Width) })" />
+                <SelectField Label="@L["A drag from the port makes"]" Value="@(t.Link ?? Cable)" Options="Links"
+                             Hint="@(t.MakesConsole ? L["It goes into a free port of the same type, else onto the card. Network cables leave these ports out."] : L["Like an RJ45 port."])"
+                             ValueChanged="x => Set(t, t with { Link = x is null or Cable ? null : x })" />
+                <div class="item-actions">
+                    <span class="muted" title="@L["Key in the project file: {0}", t.Id]">@L["Key: {0}", t.Id]</span>
+                    <button type="button" class="btn danger-ghost small" @onclick="() => Remove(t, uses)">@L["Delete port type"]</button>
+                </div>
+            </div>
+        </details>
+    }
+</section>
+
+@code {
+    /// <summary>The menu's value for a network cable (a port type stores none).</summary>
+    private const string Cable = "";
+
+    private string? _justAdded;
+
+    private IReadOnlyList<CustomPortType> Types => State.Project.PortTypes;
+
+    private int Uses(string id) => State.Project.Nodes.Sum(n => n switch
+    {
+        DeviceNode d => d.Ports.Count(x => x.CustomType == id),
+        InternetNode i => i.Ports.Count(x => x.CustomType == id),
+        _ => 0,
+    });
+
+    private static string Key<T>(T e) where T : struct, Enum => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(e.ToString());
+
+    private static T Parse<T>(string? key, T fallback) where T : struct, Enum =>
+        Enum.GetValues<T>().FirstOrDefault(e => Key(e) == key, fallback);
+
+    private IEnumerable<(string, string)> Widths =>
+    [
+        (Key(JackWidth.Narrow), L["Narrow (44 px, like coax)"]), (Key(JackWidth.Normal), L["Normal (48 px, like RJ45)"]),
+        (Key(JackWidth.Wide), L["Wide (60 px, like SFP)"]),
+    ];
+
+    private IEnumerable<(string, string)> Links =>
+    [
+        (Cable, L["Network cable"]), ("console", L["Console link"]),
+        .. State.Project.LinkTypes.Where(lt => lt.Id != "console").Select(lt => (lt.Id, L["{0} link", lt.Name].Value)),
+    ];
+
+    /// <summary>The jack as the diagram draws it, free: the theme's frame with the picture in it.</summary>
+    private string Sample(CustomPortType t, double scale)
+    {
+        var th = State.Theme;
+        static string C(string c) => HomelabDiagram.Core.Themes.Theme.IsColor(c) ? c : "#888888";
+        var uri = IconStore.SvgUri(t.Picture(C(th.JackHole)));
+        var (w, h) = (t.JackW, 36.0);
+        return FormattableString.Invariant(
+            $"""<svg class="port-sample" viewBox="-1 -1 {w + 2} {h + 2}" width="{(w + 2) * scale}" height="{(h + 2) * scale}" aria-hidden="true"><rect x="0" y="0" width="{w}" height="{h}" rx="5" fill="{C(th.JackFree)}" stroke="{C(th.TrunkBorder)}" stroke-width="1.4"/><image x="5" y="5" width="{w - 10}" height="{h - 10}" href="{uri}"/></svg>""");
+    }
+
+    private async Task Add()
+    {
+        if (await Pick() is not { } file) return;
+        var name = NameOf(file.Name);
+        var t = new CustomPortType { Id = TypeImport.NewPortTypeId(State.Project, name), Name = name, Svg = file.Svg!, Link = "console" };
+        if (State.Dispatch(new AddPortType { PortType = t }).Ok) _justAdded = t.Id;
+    }
+
+    private async Task Replace(CustomPortType t)
+    {
+        if (await Pick() is { } file) Set(t, t with { Svg = file.Svg! });
+    }
+
+    /// <summary>An image file the user picks, as an SVG (a photo comes wrapped and shrunk); null when cancelled or unreadable.</summary>
+    private async Task<PickedImage?> Pick()
+    {
+        var file = await Js.Invoke<PickedImage?>("pickIconFile");
+        if (file is null) return null;
+        if (file.Error is not null || file.Svg is null)
+        {
+            State.Fail(file.Error == "too-big" ? L["The image is too big (at most 5 MB)."] : L["This file is not an image the editor can read."]);
+            return null;
+        }
+        if (file.Svg.Length > CustomPortType.MaxSvgLength)
+        {
+            State.Fail(L["The picture is larger than {0} KB: a port's opening needs only a few shapes.", CustomPortType.MaxSvgLength / 1024]);
+            return null;
+        }
+        return file;
+    }
+
+    /// <summary>"usb-c.svg" → "usb-c"; a name for a file without one.</summary>
+    private string NameOf(string? file) =>
+        Path.GetFileNameWithoutExtension(file ?? "").Trim() is { Length: > 0 } stem ? stem : L["Port type {0}", Types.Count + 1];
+
+    private void Set(CustomPortType before, CustomPortType after)
+    {
+        var patch = Patch.Diff(ProjectJson.ToJsonObject(before), ProjectJson.ToJsonObject(after), ["id"]);
+        if (patch.Count > 0) State.Dispatch(new SetPortType { Id = before.Id, Props = patch });
+    }
+
+    private void Remove(CustomPortType t, int uses)
+    {
+        if (!State.Dispatch(new RemovePortType { Id = t.Id }).Ok) return;
+        if (uses > 0) State.Notify(uses == 1 ? L["Deleted {0}: its port is a plain jack now.", t.Name] : L["Deleted {0}: its {1} ports are plain jacks now.", t.Name, uses], undoable: true);
+    }
+
+    private sealed record PickedImage(string? Name, string? Svg, string? Error);
+}

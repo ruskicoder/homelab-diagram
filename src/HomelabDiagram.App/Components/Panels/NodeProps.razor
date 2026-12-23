@@ -1,0 +1,23 @@
+@using HomelabDiagram.Core.Model
+
+@* the form for the selected node, one per kind; PropertyPanel gives this a new instance per node (@key), so a form's own
+   state (the open Wi-Fi row) starts again for each node. Shared helpers: NodePropsBase. *@
+@switch (Node)
+{
+    case DeviceNode d:
+        <DeviceProps Node="d" />
+        break;
+    case ItemNode g:
+        <ItemProps Node="g" />
+        break;
+    case AreaNode ar:
+        <AreaProps Node="ar" />
+        break;
+    default:
+        <SmallProps Node="Node" />
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public Node Node { get; set; } = null!;
+}

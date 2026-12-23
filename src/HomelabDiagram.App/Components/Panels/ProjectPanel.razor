@@ -1,0 +1,73 @@
+@using HomelabDiagram.Core.Model
+@using HomelabDiagram.App.Services
+@using HomelabDiagram.App.Components.Fields
+@inject EditorState State
+@inject IJSRuntime Js
+@inject NavigationManager Nav
+
+@* no heading: the tab above already says Project *@
+<section class="panel-section">
+    <TextField Label="@L["Title"]" Value="@M.Title" ValueChanged='v => SetMeta(M with { Title = v ?? "My Homelab" })' />
+    <div class="field">
+        <span class="label">@L["Labels under the title"]</span>
+        @for (var i = 0; i < M.Labels.Count; i++)
+        {
+            var idx = i;
+            <div class="inline-row">
+                <input type="text" value="@M.Labels[idx]" aria-label="@L["Label {0}", idx + 1]"
+                       @onchange="e => SetLabel(idx, (e.Value as string)?.Trim())" />
+                <button type="button" class="icon-btn" aria-label="@L["Remove label {0}", idx + 1]" @onclick="() => SetMeta(M with { Labels = M.Labels.RemoveAt(idx) })">×</button>
+            </div>
+        }
+        <div><button type="button" class="btn ghost small" @onclick='() => SetMeta(M with { Labels = M.Labels.Add(L["New label"]) })'>@L["Add label"]</button></div>
+        <p class="field-hint">@L["Optional short texts under the title, e.g. a location or a version."]</p>
+    </div>
+</section>
+<section class="panel-section">
+    <h3>@L["Privacy"]</h3>
+    <TextField Label="@L["Your domain"]" Mono Value="@M.Domain" Placeholder="@L["e.g. {0}", "example.com"]"
+               Hint="@L["Public hosts are shown as host.domain. Hidden in redacted exports."]" ValueChanged="v => SetMeta(M with { Domain = v })" />
+    <CheckField Label="@L["Hide the domain when redacted"]" Value="R.Domain" ValueChanged="v => SetRed(R with { Domain = v })" />
+    <TextField Label="@L["Replacement domain"]" Mono Value="@R.DomainPlaceholder" ValueChanged='v => SetRed(R with { DomainPlaceholder = v ?? "redacted.com" })' />
+    <CheckField Label="@L["Hide SSID names when redacted"]" Value="R.SsidNames" Hint="@L["Uses each SSID's redacted name"]" ValueChanged="v => SetRed(R with { SsidNames = v })" />
+    <CheckField Label="@L["Hide card fields when redacted"]" Value="R.Fields" Hint="@L["Fields shown on cards, such as serial numbers or warranty dates"]" ValueChanged="v => SetRed(R with { Fields = v })" />
+    <CheckField Label="@L["Hide public IP addresses when redacted"]" Value="R.PublicIps"
+                Hint="@L["A WAN or VPS address becomes x.x.x.x. Private, Tailscale and example addresses stay."]" ValueChanged="v => SetRed(R with { PublicIps = v })" />
+</section>
+<LinkTypesPanel />
+<PortTypesPanel />
+<TypeFilesPanel />
+<ThemeColors />
+<section class="panel-section">
+    <h3>@L["Editor"]</h3>
+    <SelectField Label="@L["Language"]" Value="@Languages.Current" Options="Languages.Available"
+                 Hint="@L["The editor reloads; your diagram is kept. Texts you typed are not translated."]" ValueChanged="SetLanguage" />
+</section>
+
+@code {
+    private Meta M => State.Project.Meta;
+    private Redaction R => State.Project.Redaction;
+
+    private async Task SetLanguage(string? code)
+    {
+        if (code is null || code == Languages.Current) return;
+        await Js.InvokeVoidAsync("localStorage.setItem", Languages.StorageKey, code);
+        Nav.NavigateTo(Nav.Uri, forceLoad: true);
+    }
+
+    private void SetLabel(int idx, string? text)
+    {
+        if (string.IsNullOrEmpty(text)) SetMeta(M with { Labels = M.Labels.RemoveAt(idx) });
+        else SetMeta(M with { Labels = M.Labels.SetItem(idx, text) });
+    }
+
+    private void SetMeta(Meta after)
+    {
+        if (Patch.Meta(M, after) is { } cmd) State.Dispatch(cmd);
+    }
+
+    private void SetRed(Redaction after)
+    {
+        if (Patch.Redaction(R, after) is { } cmd) State.Dispatch(cmd);
+    }
+}

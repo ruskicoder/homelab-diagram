@@ -1,0 +1,121 @@
+@using HomelabDiagram.Core.Rendering
+@using HomelabDiagram.Core.Model
+@using HomelabDiagram.Core.Export
+@using HomelabDiagram.App.Services
+@implements IAsyncDisposable
+
+<svg @ref="_svg" class="canvas @CursorClass" tabindex="0" role="application" aria-label="@L["Diagram canvas"]"
+     style="background-color:@State.Layout.Ctx.Theme.Background">
+    <defs>
+        <pattern id="canvas-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="1.5" cy="1.5" r="1.3" fill="@State.Layout.Ctx.Theme.Grid" />
+        </pattern>
+    </defs>
+    <rect class="canvas-bg" x="0" y="0" width="100%" height="100%" fill="transparent" />
+    <g @ref="_viewport" class="viewport">
+        <rect class="canvas-bg" x="-20000" y="-20000" width="40000" height="40000" fill="url(#canvas-dots)" />
+        @* areas under the links: a link over a room or rack is on top of it, and gets the click *@
+        @foreach (var n in State.Layout.Backdrops)
+        {
+            <NodeView @key="n.Node.Id" Layout="n" Offset="OffsetOf(n.Node.Id)" Lock="@LockMarkup(n)" />
+        }
+        <g class="cables">@((MarkupString)CablesMarkup())</g>
+        @foreach (var n in State.Layout.Cards)
+        {
+            <NodeView @key="n.Node.Id" Layout="n" Offset="OffsetOf(n.Node.Id)" Lock="@LockMarkup(n)" />
+        }
+        @* links to something inside a card (a container, a pool) are drawn over the cards; all labels over all lines *@
+        <g class="links-over">@((MarkupString)OverMarkup())</g>
+        <g class="cable-labels">@((MarkupString)LabelsMarkup())</g>
+        <g class="overlay">@((MarkupString)OverlayMarkup())</g>
+    </g>
+</svg>
+@if (_rename is { } rn)
+{
+    @if (rn.Multiline)
+    {
+        <textarea class="rename-input" @ref="_renameInput" style="left:@F(rn.Left)px;top:@F(rn.Top)px;width:@F(rn.Width)px" rows="3"
+                  aria-label="@L["Text"]" @bind="_renameValue" @bind:event="oninput" @onkeydown="e => RenameKey(e, _renameValue)"
+                  @onfocusout="() => CommitRename(_renameValue)">@rn.Text</textarea>
+    }
+    else
+    {
+        <input class="rename-input" @ref="_renameInput" style="left:@F(rn.Left)px;top:@F(rn.Top)px;width:@F(rn.Width)px"
+               aria-label="@L["Name"]" value="@rn.Text" @oninput="e => _renameValue = e.Value as string" @onkeydown="e => RenameKey(e, _renameValue ?? rn.Text)"
+               @onfocusout="() => CommitRename(_renameValue ?? rn.Text)" />
+    }
+}
+<div class="hint-layer" role="status" aria-live="polite">
+    @if (_hint is { } hint)
+    {
+        <div class="hint-pop below" style="left:@F(hint.Left)px;top:@F(hint.Top)px">@hint.Text</div>
+    }
+</div>
+@if (_menu is { } menu)
+{
+    <div class="menu-backdrop" @onclick="CloseMenu" @oncontextmenu="CloseMenu" @oncontextmenu:preventDefault="true"></div>
+    <div class="context-menu" role="menu" tabindex="-1" @ref="_menuEl" style="left:@F(menu.X)px;top:@F(menu.Y)px"
+         aria-label="@menu.Head" @onkeydown="MenuKey">
+        @if (menu.Head is not null)
+        {
+            <div class="menu-head plain" role="presentation">@menu.Head</div>
+        }
+        @foreach (var item in menu.Items)
+        {
+            if (item is null)
+            {
+                <div class="menu-sep" role="separator"></div>
+                continue;
+            }
+            <button type="button" role="menuitem" class="menu-item @(item.Danger ? "danger" : null) @(item.Default ? "default" : null)" disabled="@item.Disabled" @onclick="() => RunMenu(item)">
+                <span>@item.Label</span>
+                @if (item.Default)
+                {
+                    <span class="menu-note">@L["default"]</span>
+                }
+                else if (item.Shortcut is not null)
+                {
+                    <kbd>@item.Shortcut</kbd>
+                }
+            </button>
+        }
+    </div>
+}
+@if (!State.Project.Nodes.Any(n => n is DeviceNode or InternetNode))
+{
+    @* at the bottom of the canvas: a new diagram is framed from the top-left, so its title and network table stay visible *@
+    <div class="canvas-empty">
+        <div class="empty-state">
+            <svg class="empty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            <h2>@L["Start your homelab diagram"]</h2>
+            @if (ReleaseCopy is not null)
+            {
+                @* the preview's first start: the release's own diagram is the likeliest start *@
+                <div class="release-copy">
+                    <p>@L["Your diagram “{0}” is in the release version. The preview keeps its diagrams separately, so the original stays as it is.", ReleaseCopy]</p>
+                    <button class="btn primary" @onclick="OnOpenReleaseCopy">@L["Open a copy of your diagram from the release version"]</button>
+                </div>
+            }
+            <p>@L["Drag a device from the palette onto the canvas, type in a list of your devices (they are arranged and cabled for you), open a project file, or load an example to see how it works: a lab with VLANs and a Proxmox server, or a small one on a single network."]</p>
+            <div class="row">
+                <button class="btn @(ReleaseCopy is null ? "primary" : null)" @onclick="() => OnLoadExample.InvokeAsync(ProjectFiles.Example)">@L["Load example lab"]</button>
+                <button class="btn" @onclick="() => OnLoadExample.InvokeAsync(ProjectFiles.SmallLab)">@L["Load small lab"]</button>
+            </div>
+            @* your own lab: typed in as a list, or a file you have *@
+            <div class="row">
+                <button class="btn" @onclick="() => OnStartList.InvokeAsync()" title="@L["The inventory, ready to add devices by name, type, IP and what each one is connected to"]">@L["Start with a list of your devices"]</button>
+                <button class="btn" @onclick="OnOpen">@L["Open project…"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private static string F(double v) => HomelabDiagram.Core.Rendering.SvgEl.F(v);
+
+    /// <summary>The preview's first start: the name of the release's diagram, offered as a copy on the start screen.</summary>
+    [Parameter] public string? ReleaseCopy { get; set; }
+    [Parameter] public EventCallback OnOpenReleaseCopy { get; set; }
+    /// <summary>"Start with a list of your devices": the inventory in edit mode, its add row focused.</summary>
+    [Parameter] public EventCallback OnStartList { get; set; }
+}

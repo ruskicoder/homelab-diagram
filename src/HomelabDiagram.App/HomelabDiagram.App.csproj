@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <StaticWebAssetSpaFallbackEnabled>true</StaticWebAssetSpaFallbackEnabled>
+    <!-- JS interop errors are handled by the callers of JsBridge -->
+    <NoWarn>$(NoWarn);BL0016</NoWarn>
+    <!-- satellite resource assemblies for other UI languages -->
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Gateway" Version="11.0.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the example projects ("Load example lab", "Load small lab") -->
+    <EmbeddedResource Include="..\..\examples\example.homelab.json" LogicalName="example.homelab.json" />
+    <EmbeddedResource Include="..\..\examples\small-lab.homelab.json" LogicalName="small-lab.homelab.json" />
+    <EmbeddedResource Include="..\..\schema\homelab-diagram.schema.json" LogicalName="homelab-diagram.schema.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HomelabDiagram.Core\HomelabDiagram.Core.csproj" />
+  </ItemGroup>
+
+</Project>

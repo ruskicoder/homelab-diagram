@@ -1,0 +1,644 @@
+using HomelabDiagram.Core.Layout;
+using HomelabDiagram.Core.Model;
+
+namespace HomelabDiagram.Core.Rendering;
+
+/// <summary>
+/// Physical device card (folder tab "name · type"; body: icon, model, IP · hostname, OS), with optional
+/// port row, SSID list, hardware tiles, services grid, item cards and zones (DMZ, Docker, Storage) inside.
+/// </summary>
+internal sealed class DeviceRenderer(Draw d)
+{
+    public const double Tab = 34;
+    private const double HwW = 230, HwH = 58, HwGap = 6;
+    private const double SvcW = 190, SvcH = 50;
+    private const double ItemW = 480;
+    /// <summary>Room for the glyph a role draws in the tab (a cloud host's cloud).</summary>
+    private const double TabGlyph = 24;
+    private const double ColGap = 20;
+    private const double PortPitch = 54;
+    /// <summary>Longest field line on a card; longer values end in "…".</summary>
+    private const double FieldLineMax = 360;
+    /// <summary>Closest a cable enters to a card's left or right end.</summary>
+    private const double EdgeEnd = 28;
+    /// <summary>Radius of a card's corners: a speed tag stays left of where the right corner starts to round.</summary>
+    private const double Corner = 12;
+
+    private RenderContext Ctx => d.Ctx;
+    private Themes.Theme T => Ctx.Theme;
+    private PoolRenderer? _pool;
+
+    /// <summary>Where the tab's "name · type" text ends (the overlay dots go after it).</summary>
+    private double TabTextEnd(string name, string type, string? glyph) =>
+        16 + (glyph is null ? 0 : TabGlyph) + d.Width(name, 20, 700) + 7 + d.Width("·", 20, 700) + 7 + d.Width(type, 14, 600);
+
+    /// <summary>The folder tab's width: "name · type", a glyph before it and one dot per overlay network after it.</summary>
+    public double TabWidth(string name, string type, string? glyph = null, int overlays = 0) =>
+        TabTextEnd(name, type, glyph) + 18 + Draw.DotsWidth(overlays);
+
+    /// <summary>Glyph drawn in the tab before the name: a cloud on cloud hosts (VPS, off-site services).</summary>
+    public static string? TabGlyphOf(DeviceNode n) => n.Role == "cloud" ? "glyph-cloud" : null;
+
+    /// <summary>A cluster's NODES line: chips wrap at the card's width, but not before this.</summary>
+    private const double NodesWrap = 560;
+    private const double NodeChipH = 26, NodeChipMax = 220;
+
+    /// <summary>A cluster's nodes that are in the diagram, in its order: name and icon (its own, else its kind's glyph).</summary>
+    private List<(string Name, string Icon)> MembersOf(DeviceNode n)
+    {
+        if (n.Members is not { Count: > 0 } ids) return [];
+        var list = new List<(string, string)>();
+        foreach (var id in ids)
+            switch (Ctx.Project.Find(id))
+            {
+                case DeviceNode m: list.Add((m.Name, m.Icons.FirstOrDefault() ?? "glyph-server")); break;
+                case ItemNode i: list.Add((i.Name, ZoneRenderer.IconOf(i))); break;
+            }
+        return list;
+    }
+
+    /// <summary>Card body with a folder tab on its top-left edge (a dashed border for a cluster).</summary>
+    public SvgEl Folder(double x, double y, double w, double h, double tabW, string fill, string stroke, double sw, string? dash = null)
+    {
+        var t = y - Tab;
+        const double r = Corner, rt = 9, sl = 16;
+        string F(double v) => Draw.F(v);
+        var path = $"M{F(x)},{F(y + h - r)} L{F(x)},{F(t + rt)} Q{F(x)},{F(t)} {F(x + rt)},{F(t)} L{F(x + tabW - sl)},{F(t)} " +
+                   $"C{F(x + tabW - sl / 3)},{F(t)} {F(x + tabW - sl / 3)},{F(y)} {F(x + tabW + sl / 2)},{F(y)} " +
+                   $"L{F(x + w - r)},{F(y)} Q{F(x + w)},{F(y)} {F(x + w)},{F(y + r)} L{F(x + w)},{F(y + h - r)} " +
+                   $"Q{F(x + w)},{F(y + h)} {F(x + w - r)},{F(y + h)} L{F(x + r)},{F(y + h)} Q{F(x)},{F(y + h)} {F(x)},{F(y + h - r)} Z";
+        var e = d.Path(path, fill, stroke, sw);
+        if (dash is not null) e.A("stroke-dasharray", dash);
+        return e;
+    }
+
+    public SvgEl TabTitle(double x, double y, string name, string type, string? glyph = null)
+    {
+        var e = new SvgEl("text").A("x", x + 16 + (glyph is null ? 0 : TabGlyph)).A("y", y - 10).A("font-family", Draw.Sans).A("fill", T.Text);
+        e.Add(Set(new SvgEl("tspan").A("font-size", 20).A("font-weight", "700"), Ctx.Sub(name)));
+        e.Add(Set(new SvgEl("tspan").A("dx", 7).A("font-size", 20).A("font-weight", "700").A("fill-opacity", 0.6), "·"));
+        e.Add(Set(new SvgEl("tspan").A("dx", 7).A("font-size", 14).A("font-weight", "600"), Ctx.Sub(type)));
+        return e;
+    }
+
+    private static SvgEl Set(SvgEl e, string text)
+    {
+        e.Text = text;
+        return e;
+    }
+
+    public NodeLayout Render(DeviceNode n)
+    {
+        var p = Ctx.Project;
+        var g = d.Group("node device");
+        var regions = new List<HitRegion>();
+        var ports = new Dictionary<string, PortAnchor>();
+        const double B = Tab;   // body top
+        var glyph = TabGlyphOf(n);
+        var overlays = Ctx.OverlaysOf(n);
+        var tabW = TabWidth(n.Name, n.Type, glyph, overlays.Count);
+
+        var color = Ctx.VlanColor(n.Vlan, T.TrunkBorder);
+        // a cluster isn't a box of its own: its border is dashed, and lighter than a server's
+        var stroke = n.IsCluster ? (n.Vlan is null || n.Trunk ? T.Muted : color) : n.Trunk || n.Vlan is null ? T.TrunkBorder : color + "aa";
+        var addrColor = n.Vlan is null ? T.Trunk : color;
+        var fill = n.Role switch { "switch" => T.SwitchFill, "server" => "#0f151e", _ => T.Panel };
+        var sw = n.Role == "server" ? 2 : 1.6;
+
+        // ---- header: icons + model / address / OS / config
+        var body = new List<SvgEl?>();
+        var icons = n.Icons.Take(3).ToList();
+        var ix = 14.0;
+        foreach (var ic in icons)
+        {
+            body.Add(d.Icon(ic, ix, B + 15, 54));
+            ix += 58;
+        }
+        var tx = ix + 8;
+        var hasAddr = n.Ip is not null || n.Host is not null || n.Internal is not null;
+        // fields marked "show": one muted line each, under the OS / extra line
+        var fieldLines = Ctx.ShownFields(n).Select(f => $"{f.Name}: {f.Value}").ToList();
+        var lastLine = 0.0;   // baseline of the last header line (body coordinates), when fields add lines
+        if (n.Model is not null)
+        {
+            var dy = n.Os is null && n.Config is null && fieldLines.Count == 0 ? 8 : 0;
+            body.Add(d.Text(tx, B + 28 + dy, n.Model, 14, T.Text, 500));
+            if (hasAddr) body.Add(d.Addr(tx, B + 48 + dy, n.Ip, n.Host, n.Internal, addrColor));
+            body.Add(d.Text(tx, B + 66, n.Os, 12, T.Muted));
+            body.Add(d.Text(tx, B + 84, n.Config, 12, T.Faint));
+            if (fieldLines.Count > 0)
+            {
+                var fy = (n.Config is not null ? 84 : n.Os is not null ? 66 : hasAddr ? 48 : 28) + 18.0;
+                foreach (var line in fieldLines)
+                {
+                    body.Add(d.Text(tx, B + fy, line, 12, T.Muted, maxWidth: FieldLineMax));
+                    lastLine = fy;
+                    fy += 18;
+                }
+            }
+        }
+        else
+        {
+            // no model (self-built, or not filled in yet): no model line; the other lines sit centred next to the icon
+            var rows = new List<Func<double, SvgEl?>>();
+            if (hasAddr) rows.Add(y => d.Addr(tx, y, n.Ip, n.Host, n.Internal, addrColor));
+            if (n.Os is not null) rows.Add(y => d.Text(tx, y, n.Os, 12, T.Muted));
+            if (n.Config is not null) rows.Add(y => d.Text(tx, y, n.Config, 12, T.Faint));
+            foreach (var line in fieldLines) rows.Add(y => d.Text(tx, y, line, 12, T.Muted, maxWidth: FieldLineMax));
+            // centred while they fit next to the icon; more lines start at the model line's height and grow the card
+            var top = Math.Max(28, 46 - (rows.Count - 1) * 9.0);
+            for (var i = 0; i < rows.Count; i++) body.Add(rows[i](B + top + i * 18));
+            if (fieldLines.Count > 0) lastLine = top + (rows.Count - 1) * 18;
+        }
+        var headerTextW = new[]
+        {
+            d.Width(n.Model, 14, 500), Draw.AddrWidth(Ctx, n.Ip, n.Host, n.Internal),
+            d.Width(n.Os, 12), d.Width(n.Config, 12),
+            fieldLines.Count == 0 ? 0 : fieldLines.Max(l => Math.Min(FieldLineMax, d.Width(l, 12))),
+        }.Max();
+        var headerRight = tx + headerTextW;
+        var band = n.Config is not null ? 96.0 : 86.0;
+        if (fieldLines.Count > 0) band = Math.Max(band, lastLine + 12);
+        var minW = Math.Max(headerRight + 24, tabW + 40);
+        // icons and text lines: links into the card keep off them
+        regions.Add(Block(8, B + 8, headerRight, band - 12));
+
+        // ---- port row: one row of jacks, or two (each run of one port type fills its own columns)
+        var rowPorts = n.ShowPortRow ? n.Ports : [];
+        if (rowPorts.Count > 0)
+        {
+            var rows = PortRows(n);
+            band = Math.Max(band, 112) + (rows - 1) * JackRowPitch;
+            var rowX = Math.Max(headerRight + 36, tabW + 24);
+            var px = rowX;
+            var jacks = new List<(Port Port, double Cx, double W, int Row)>();
+            for (var start = 0; start < rowPorts.Count;)
+            {
+                var type = rowPorts[start].Type;
+                var custom = Ctx.Project.PortTypeOf(rowPorts[start])?.Id;
+                var count = 1;
+                while (start + count < rowPorts.Count && rowPorts[start + count].Type == type
+                       && Ctx.Project.PortTypeOf(rowPorts[start + count])?.Id == custom) count++;
+                var jw = Ctx.Project.FindPortType(custom)?.JackW
+                         ?? type switch { PortType.Sfp => 60.0, PortType.Coax or PortType.Other => 44.0, _ => 48.0 };
+                if (start > 0) px += 12;
+                var cols = (count + rows - 1) / rows;
+                for (var i = 0; i < count; i++)
+                {
+                    // down the columns (1 above 2), or along the rows (the first half on top)
+                    var (col, row) = rows == 1 ? (i, 0) : n.PortOrder == PortOrder.Rows ? (i % cols, i / cols) : (i / rows, i % rows);
+                    var port = rowPorts[start + i];
+                    var cx = px + col * (jw + 10) + jw / 2;
+                    jacks.Add((port, cx, jw, row));
+                    // two jacks one above the other: their cables reach the card's edge side by side
+                    var ax = rows == 1 ? cx : cx + (row == 0 ? -JackLane : JackLane);
+                    ports[port.Id] = new PortAnchor(port.Id, new Pt(ax, B), new Pt(ax, 0), true)   // bottom set below
+                    {
+                        Jack = new Rect(cx - jw / 2, B + 30 + row * JackRowPitch, jw, JackH),
+                    };
+                }
+                px += cols * (jw + 10);
+                start += count;
+            }
+            for (var r = 0; r < rows; r++)
+            {
+                var inRow = jacks.Where(j => j.Row == r).OrderBy(j => j.Cx).Select(j => (j.Port, j.Cx, j.W)).ToList();
+                var room = LabelRoom(n, inRow);
+                for (var i = 0; i < inRow.Count; i++) body.Add(Jack(n, inRow[i].Port, inRow[i].Cx, B + 30 + r * JackRowPitch, inRow[i].W, room[i]));
+            }
+            minW = Math.Max(minW, px + 14);
+            regions.Add(Block(rowX - 8, B + 12, px - rowX + 6, 96 + (rows - 1) * JackRowPitch));   // jacks, their labels and what they connect to
+        }
+
+        var y = B + band;
+
+        // ---- a cluster's nodes: a NODES heading and a chip per member (also on a card that keeps members after Change type)
+        var members = MembersOf(n);
+        if (members.Count > 0 || (n.IsCluster && Ctx.Options.Editor))
+        {
+            body.Add(d.Text(18, y + 10, Ctx.L("NODES"), 11, T.Faint, 600, ls: 1.2));
+            if (members.Count == 0)
+            {
+                body.Add(d.Text(18, y + 34, Ctx.L("no nodes yet: pick them in the panel"), 12, T.Faint));
+                minW = Math.Max(minW, 18 + d.Width(Ctx.L("no nodes yet: pick them in the panel"), 12) + 20);
+                y += 48;
+            }
+            else
+            {
+                // chips flow left to right and wrap at the card's width (at least NodesWrap)
+                var wrap = Math.Max(Math.Max(minW, NodesWrap), n.W ?? 0) - 18;
+                double cx = 18, cy = y + 20, right = 0;
+                foreach (var (name, icon) in members)
+                {
+                    var cw = Math.Min(NodeChipMax, 34 + d.Width(name, 12.5, 600) + 10);
+                    if (cx > 18 && cx + cw > wrap)
+                    {
+                        cx = 18;
+                        cy += NodeChipH + 6;
+                    }
+                    body.Add(d.Rect(cx, cy, cw, NodeChipH, rx: 7, fill: T.Chip, stroke: T.Border, sw: 1));
+                    body.Add(d.Icon(icon, cx + 8, cy + 5, 16));
+                    body.Add(d.Text(cx + 30, cy + 17, name, 12.5, T.Text, 600, maxWidth: cw - 40));
+                    right = Math.Max(right, cx + cw);
+                    cx += cw + 6;
+                }
+                regions.Add(Block(14, y, right - 10, cy + NodeChipH - y));
+                minW = Math.Max(minW, right + 18);
+                y = cy + NodeChipH + 12;
+            }
+        }
+
+        // ---- SSIDs
+        if (n.Ssids.Count > 0)
+        {
+            body.Add(d.Text(18, y + 10, Ctx.L("SSIDs"), 11, T.Faint, 600, ls: 1.2));
+            var tagX = 150.0;
+            for (var i = 0; i < n.Ssids.Count; i++)
+                tagX = Math.Max(tagX, 36 + d.Width(Ctx.SsidName(n.Ssids[i], i), 13, 500) + 16);
+            for (var i = 0; i < n.Ssids.Count; i++)
+            {
+                var s = n.Ssids[i];
+                var sy = y + 20 + i * 17;
+                var col = s.Vlan is not null ? Ctx.VlanColor(s.Vlan) : T.Trunk;
+                body.Add(new SvgEl("circle").A("cx", 24).A("cy", sy + 5).A("r", 4).A("fill", col));
+                body.Add(d.Text(36, sy + 9, Ctx.SsidName(s, i), 13, T.Text, 500));
+                if (s.Vlans.Count > 0)
+                {
+                    body.Add(d.Text(tagX, sy + 9, "PPSK", 11, T.Trunk, 700, mono: true));
+                    for (var j = 0; j < s.Vlans.Count; j++)
+                        body.Add(new SvgEl("circle").A("cx", tagX + 44 + j * 13).A("cy", sy + 5).A("r", 4.5).A("fill", Ctx.VlanColor(s.Vlans[j])));
+                    minW = Math.Max(minW, tagX + 44 + s.Vlans.Count * 13 + 16);
+                }
+                else if (s.Vlan is not null)
+                {
+                    body.Add(d.Text(tagX, sy + 9, Ctx.VlanTag(s.Vlan), 12, col, 500, mono: true));
+                    minW = Math.Max(minW, tagX + d.Width(Ctx.VlanTag(s.Vlan), 12, 500, true) + 20);
+                }
+            }
+            regions.Add(Block(14, y, Math.Max(tagX + 60, 200), 20 + n.Ssids.Count * 17));
+            y += 20 + n.Ssids.Count * 17 + 8;
+        }
+
+        // ---- content row: hardware | services | items | zones
+        var items = p.Children(n.Id).OfType<ItemNode>().ToList();
+        var zones = p.Children(n.Id).OfType<ZoneNode>().ToList();
+        var hasContent = n.Hardware.Count > 0 || n.Services.Count > 0 || items.Count > 0 || zones.Count > 0
+                         || (Ctx.Options.Editor && n.Role is "server" or "cluster");
+        var contentBottom = y;
+        if (hasContent)
+        {
+            var y0 = y + 6;
+            var x = 20.0;
+            if (n.Hardware.Count > 0)
+            {
+                body.Add(d.Text(x + 2, y0 + 12, Ctx.L("HARDWARE"), 11.5, T.Hardware, 700, ls: 1.4));
+                for (var i = 0; i < n.Hardware.Count; i++)
+                {
+                    var hy = y0 + 22 + i * (HwH + HwGap);
+                    body.Add(HardwareTile(n.Hardware[i], x, hy, HwW));
+                    regions.Add(Tile(n, "hardware", i, new Rect(x, hy, HwW, HwH)));
+                }
+                contentBottom = Math.Max(contentBottom, y0 + 22 + n.Hardware.Count * (HwH + HwGap) - HwGap);
+                regions.Add(Block(x, y0, HwW, 22 + n.Hardware.Count * (HwH + HwGap) - HwGap));
+                x += HwW + ColGap;
+            }
+            if (n.Services.Count > 0)
+            {
+                var cols = ServiceColumns(n);
+                body.Add(d.Text(x + 2, y0 + 12, Ctx.L("SERVICES"), 11.5, T.Hardware, 700, ls: 1.4));
+                for (var i = 0; i < n.Services.Count; i++)
+                {
+                    var sx = x + i % cols * (SvcW + 9);
+                    var sy = y0 + 22 + i / cols * (SvcH + 8);
+                    body.Add(ServiceTile(n.Services[i], sx, sy));
+                    regions.Add(Tile(n, "service", i, new Rect(sx, sy, SvcW, SvcH)));
+                }
+                contentBottom = Math.Max(contentBottom, y0 + 22 + (n.Services.Count + cols - 1) / cols * (SvcH + 8) - 8);
+                regions.Add(Block(x, y0, cols * (SvcW + 9) - 9, 22 + (n.Services.Count + cols - 1) / cols * (SvcH + 8) - 8));
+                x += cols * (SvcW + 9) - 9 + ColGap;
+            }
+            // a server without anything inside shows where VMs go (in the editor); other devices show it while an item is dragged
+            if (items.Count > 0 || (Ctx.Options.Editor && n.Role is "server" or "cluster" && zones.Count == 0))
+            {
+                var gy = y0;
+                var slots = new List<Slot>();
+                var siblings = p.Children(n.Id).ToList();
+                // one width for the list: an item card's, or more for a guest card with its items in columns
+                var listW = items.Aggregate(ItemW, (m, i) => Math.Max(m, Guests.CardWidth(i, ItemW)));
+                foreach (var item in items)
+                {
+                    slots.Add(new Slot(gy - 7, siblings.IndexOf(item)));
+                    var at = regions.Count;
+                    var (el, h) = ItemCard(item, x, gy, listW, regions);
+                    body.Add(el);
+                    // its own region before those of the items inside it
+                    if (Guests.Holds(item)) regions.Insert(at, new HitRegion(item.Id, "item", new Rect(x, gy, listW, h)));
+                    else Guests.Regions(item, new Rect(x, gy, listW, h), regions);
+                    gy += h + 14;
+                }
+                var listBottom = items.Count > 0 ? gy - 14 : gy + 60;
+                if (items.Count == 0)
+                    body.Add(EmptyHint(x, gy, listW, 60, n.IsCluster ? Ctx.L("drop workloads or zones here") : Ctx.L("drop VMs, containers or apps here")));
+                slots.Add(new Slot(items.Count > 0 ? listBottom + 7 : gy + 30, siblings.Count));
+                regions.Add(new HitRegion(n.Id + ":items", "itemList", new Rect(x, y0, listW, listBottom - y0 + 7))
+                { Slots = slots, Container = n.Id, Accepts = "item" });
+                contentBottom = Math.Max(contentBottom, listBottom);
+                x += listW + ColGap;
+            }
+            var zoneTop = y0;
+            var zoneLayouts = zones.Select(z => new ZoneRenderer(d, this).Layout(z)).ToList();
+            var zoneH = Math.Max(contentBottom - zoneTop, zoneLayouts.Count > 0 ? zoneLayouts.Max(z => z.MinHeight) : 0);
+            foreach (var zl in zoneLayouts)
+            {
+                body.Add(zl.Render(x, zoneTop, zoneH, regions));
+                x += zl.Width + ColGap;
+            }
+            if (zoneLayouts.Count > 0) contentBottom = Math.Max(contentBottom, zoneTop + zoneH);
+            minW = Math.Max(minW, x - ColGap + 20);
+        }
+
+        // ---- ports without a row: anchors along the top edge, right of the tab
+        var edgePorts = n.ShowPortRow ? [] : n.Ports;
+        var rightRoom = new Dictionary<string, double>();
+        var edgeStart = tabW + EdgeEnd;   // top edge: right of the folder tab
+        for (var i = 0; i < edgePorts.Count; i++)
+        {
+            var px = tabW + 34 + i * PortPitch;
+            ports[edgePorts[i].Id] = new PortAnchor(edgePorts[i].Id, new Pt(px, B), new Pt(px, 0), false);
+            // the cable's speed tag sits right of where the cable enters: it stays left of the rounded corner where the
+            // edge has room, and never reaches past the card's side (a very narrow card grows a little for it)
+            var tag = Ctx.Project.LinkAt(n.Id, edgePorts[i].Id) is { } cable ? LinkRenderer.TagRoom(Ctx, cable) : 0;
+            rightRoom[edgePorts[i].Id] = Math.Max(EdgeEnd, tag + Corner);
+            minW = Math.Max(minW, Math.Max(px + 30, edgeStart + tag));
+        }
+
+        var width = Math.Max(n.W ?? 0, Math.Ceiling(minW));
+        var bodyH = (hasContent ? contentBottom + 20 : y) - B;
+        if (n.Ssids.Count == 0 && !hasContent) bodyH = Math.Max(bodyH, band);
+        var height = B + bodyH;
+
+        foreach (var key in ports.Keys.ToList())
+        {
+            var a = ports[key] with { Bottom = ports[key].Top with { Y = height } };
+            // cables to ports without a row may enter anywhere along the edge (top: right of the folder tab),
+            // leaving room for the speed tag on the right; the resting spot moves into that range too
+            if (!a.OnRow)
+            {
+                var right = Math.Max(edgeStart, width - rightRoom[key]);
+                var x = Math.Min(a.Top.X, right);
+                a = a with
+                {
+                    Top = a.Top with { X = x },
+                    Bottom = a.Bottom with { X = x },
+                    SlideTop = (edgeStart, right),
+                    SlideBottom = (EdgeEnd, right),
+                };
+            }
+            ports[key] = a;
+        }
+
+        g.Add(Folder(0, B, width, bodyH, tabW, fill, stroke, sw, n.IsCluster ? "9 6" : null));
+        if (glyph is not null) g.Add(d.Icon(glyph, 14, B - Tab + 8, 20));
+        g.Add(Ctx.Link(n, TabTitle(0, B, n.Name, n.Type, glyph)));
+        if (overlays.Count > 0) g.Add(d.OverlayDots(TabTextEnd(n.Name, n.Type, glyph) + 10, B - Tab / 2, overlays));
+        g.AddRange(body.OfType<SvgEl>());
+        return new NodeLayout { Node = n, Width = width, Height = height, Element = g, Ports = ports, Regions = regions, BodyTop = B, TabW = tabW, Name = new Rect(0, 0, tabW, B) };
+    }
+
+    // the name under a jack: its short text, else what the cable leads to, else "free"
+    private const double JackLabelSize = 10.5;
+    private const int JackLabelWeight = 500;
+
+    private string JackLabel(DeviceNode n, Port port, out bool free)
+    {
+        var peer = Ctx.Project.LinkAt(n.Id, port.Id)?.Other(n.Id) is { } o ? Ctx.Project.Find(o.Node) : null;
+        free = peer is null && port.Short is null;
+        return port.Short ?? peer?.DisplayName ?? Ctx.L("free");
+    }
+
+    /// <summary>A jack's height; from one row of jacks to the next (a jack, its network ticks, the name under it and the
+    /// next row's port labels); and how far left (upper row) or right (lower row) of its jack's middle a cable meets the
+    /// card's edge when the port row has two rows.</summary>
+    private const double JackH = 36, JackRowPitch = 100, JackLane = 9;
+
+    /// <summary>How many rows a device's port row has (1 or 2).</summary>
+    public static int PortRows(DeviceNode n) => Math.Clamp(n.PortRows ?? 1, 1, Commands.Command.MaxPortRows);
+
+    /// <summary>
+    /// The width each jack's name may take, so that names never run into each other: the room up to the neighbouring jacks
+    /// (less a gap), or, for a name that doesn't fit, the room left by short names on both sides ("free").
+    /// </summary>
+    private double[] LabelRoom(DeviceNode n, List<(Port Port, double Cx, double W)> jacks)
+    {
+        const double gap = 6;
+        var count = jacks.Count;
+        var natural = jacks.Select(j => d.Width(JackLabel(n, j.Port, out _), JackLabelSize, JackLabelWeight)).ToArray();
+        var share = new double[count];
+        for (var i = 0; i < count; i++)
+        {
+            var left = i > 0 ? jacks[i].Cx - jacks[i - 1].Cx : jacks[i].W + 10;
+            var right = i < count - 1 ? jacks[i + 1].Cx - jacks[i].Cx : jacks[i].W + 10;
+            share[i] = Math.Min(left, right) - gap;
+        }
+        var drawn = natural.Select((w, i) => Math.Min(w, share[i])).ToArray();
+        var room = new double[count];
+        for (var i = 0; i < count; i++)
+        {
+            room[i] = share[i];
+            if (natural[i] <= share[i]) continue;
+            // names are centred: a long one grows only as far as the nearer neighbouring name allows
+            var left = i > 0 ? jacks[i].Cx - jacks[i - 1].Cx - drawn[i - 1] / 2 - gap : share[i] / 2;
+            var right = i < count - 1 ? jacks[i + 1].Cx - jacks[i].Cx - drawn[i + 1] / 2 - gap : share[i] / 2;
+            room[i] = Math.Max(share[i], 2 * Math.Min(left, right));
+        }
+        return room;
+    }
+
+    private SvgEl Jack(DeviceNode n, Port port, double cx, double y, double w, double labelRoom)
+    {
+        var g = d.Group("jack");
+        var cable = Ctx.Project.LinkAt(n.Id, port.Id);
+        var x = cx - w / 2;
+        const double h = JackH;
+        if (Ctx.Project.PortTypeOf(port) is { } custom)
+        {
+            // the user's picture of the opening, in a frame like the others: a network colour, or the colour of the link type plugged in
+            string jf, js;
+            if (custom.MakesConsole)
+                (jf, js) = cable is null ? (T.JackFree, T.TrunkBorder) : (T.JackFree, Ctx.Project.TypeOf(cable)?.Color ?? T.Muted);
+            else
+                (jf, js) = FrameColors(port, cable);
+            g.Add(d.Rect(x, y, w, h, rx: 5, fill: jf, stroke: js, sw: 1.4));
+            g.Add(new SvgEl("image").A("x", x + 5).A("y", y + 5).A("width", w - 10).A("height", h - 10)
+                .A("href", IconStore.SvgUri(custom.Picture(T.JackHole))));
+            g.Add(d.Ticks(cx, y + 41, port.Untagged, port.Tagged));
+        }
+        else if (port.Type == PortType.Coax)
+        {
+            g.Add(d.Rect(x, y, w, h, rx: 5, fill: T.JackTrunk, stroke: T.Trunk, sw: 1.4));
+            g.Add(new SvgEl("circle").A("cx", cx).A("cy", y + 18).A("r", 11).A("fill", T.JackHole).A("stroke", "#5a6b82").A("stroke-width", 2));
+            g.Add(new SvgEl("circle").A("cx", cx).A("cy", y + 18).A("r", 2.5).A("fill", T.Trunk));
+        }
+        else
+        {
+            var (jf, js) = FrameColors(port, cable);
+            g.Add(d.Rect(x, y, w, h, rx: 5, fill: jf, stroke: js, sw: 1.4));
+            if (port.Type == PortType.Sfp)
+                g.Add(d.Fill(x + 8, y + 9, w - 16, h - 18, T.JackHole, 2));
+            else if (port.Type == PortType.Other)
+                g.Add(d.Fill(x + 10, y + 12, w - 20, h - 24, T.JackHole, 3));
+            else
+                g.Add(d.Path($"M{Draw.F(x + 10)},{Draw.F(y + h - 8)} v-14 h6 v-5 h{Draw.F(w - 32)} v5 h6 v14 z", T.JackHole));
+            g.Add(d.Ticks(cx, y + 41, port.Untagged, port.Tagged));
+        }
+        g.Add(d.Text(cx, y - 7, port.Label ?? port.Id, 11, T.Muted, 500, "middle", mono: true));
+        var below = JackLabel(n, port, out var free);
+        g.Add(d.Text(cx, y + 73, below, JackLabelSize, free ? T.Faint : T.Muted, JackLabelWeight, "middle", maxWidth: labelRoom));
+        // a name cut short: the whole of it in the jack's tooltip
+        if (d.Width(below, JackLabelSize, JackLabelWeight) > labelRoom)
+            g.Add(new SvgEl("title") { Text = $"{Ctx.Sub(port.Label ?? port.Id)}: {Ctx.Sub(below)}" });
+        return g;
+    }
+
+    /// <summary>A jack's fill and border: its network's colour (white for a trunk), grey when cabled without a network.</summary>
+    private (string Fill, string Stroke) FrameColors(Port port, Link? cable)
+    {
+        var unt = port.Untagged;
+        var tagged = port.Tagged.Count > 0;
+        if (cable is null) return (T.JackFree, unt is not null && !tagged ? Ctx.VlanColor(unt) : tagged ? T.Trunk : T.TrunkBorder);
+        if (unt is null && !tagged) return (T.Unknown + "44", T.Unknown);
+        if (!tagged) return (Ctx.VlanColor(unt) + "55", Ctx.VlanColor(unt));
+        return (T.JackTrunk, T.Trunk);
+    }
+
+    private SvgEl HardwareTile(HardwareItem hw, double x, double y, double w)
+    {
+        var g = d.Group();
+        g.Add(d.Rect(x, y, w, HwH, rx: 11, fill: T.HardwareTile, stroke: T.HardwareTileBorder, sw: 1.2));
+        g.Add(d.Fill(x + 1, y + 12, 4, HwH - 24, T.Hardware, 2));
+        if (hw.Icon is not null) g.Add(d.Icon(hw.Icon, x + 12, y + 15, 28));
+        g.Add(d.Text(x + 50, y + 17, hw.Label, 10, T.Hardware, 700, ls: 1.3));
+        var vw = d.Width(hw.Value, 15.5, 700);
+        var vs = vw > 0 ? Math.Min(15.5, 15.5 * (w - 62) / vw) : 15.5;   // shrink long part names to fit
+        g.Add(d.Text(x + 50, y + 35, hw.Value, Math.Round(vs, 2), T.Text, 700));
+        var sw_ = d.Width(hw.Sub, 10.5);
+        var ss = sw_ > 0 ? Math.Min(10.5, 10.5 * (w - 60) / sw_) : 10.5;
+        g.Add(d.Text(x + 50, y + 50, hw.Sub, Math.Round(ss, 2), T.Muted));
+        return g;
+    }
+
+    /// <summary>How many columns the services are drawn in: the device's own number (1–4), else up to 3; never more than
+    /// there are services.</summary>
+    public static int ServiceColumns(DeviceNode n) =>
+        Math.Max(1, Math.Min(n.ServiceColumns is { } c ? Math.Clamp(c, 1, Commands.Command.MaxServiceColumns) : 3, n.Services.Count));
+
+    /// <summary>A service or hardware tile: dragged to another place in its list on the canvas (not a link obstacle of its
+    /// own: the block around the tiles is).</summary>
+    private static HitRegion Tile(DeviceNode n, string kind, int index, Rect r) =>
+        new($"{n.Id}:{kind}:{index}", kind, r) { Container = n.Id, Index = index };
+
+    private SvgEl ServiceTile(Service s, double x, double y)
+    {
+        var g = d.Group();
+        g.Add(d.Rect(x, y, SvcW, SvcH, rx: 9, fill: T.Chip, stroke: T.Border, sw: 1));
+        if (s.Icon is not null) g.Add(d.Icon(s.Icon, x + 9, y + 12, 26));
+        g.Add(d.Text(x + 44, y + 22, s.Name, 14, T.Text, 600, maxWidth: SvcW - 50));
+        g.Add(d.Text(x + 44, y + 39, s.Note, 11.5, T.Muted, maxWidth: SvcW - 50));
+        return g;
+    }
+
+    /// <summary>Id of the regions that mark text, tiles and jacks on a card (kind "block"): links keep off them.</summary>
+    public const string BlockId = "\u0001block";
+
+    /// <summary>A part of a card that links into it must not cross: its header lines, the port row, tiles, a zone's heading.</summary>
+    public static HitRegion Block(double x, double y, double w, double h) => new(BlockId, "block", new Rect(x, y, Math.Max(0, w), Math.Max(0, h)));
+
+    public SvgEl EmptyHint(double x, double y, double w, double h, string text) =>
+        d.Group("hint")
+            .Add(d.Rect(x, y, w, h, rx: 9, fill: "none", stroke: T.Faint, sw: 1, dash: "4 4"))
+            .Add(d.Text(x + w / 2, y + h / 2 + 4, text, 11.5, T.Faint, 400, "middle"));
+
+    /// <summary>Draws the items inside an item (a VM's pools, a Docker VM's containers).</summary>
+    internal GuestRenderer Guests => _guests ??= new GuestRenderer(d, this, new ZoneRenderer(d, this));
+    private GuestRenderer? _guests;
+
+    /// <summary>
+    /// Item card directly inside a device (an item outside any zone): a VM, a container, an app, a pool… An item that holds
+    /// items is a guest card with them inside; <paramref name="regions"/> then takes theirs (and where more can be dropped).
+    /// </summary>
+    public (SvgEl El, double H) ItemCard(ItemNode gst, double x, double y, double w, List<HitRegion>? regions = null)
+    {
+        if (Guests.Holds(gst)) return Guests.Card(gst, x, y, w, regions);
+        return ItemFace(gst, x, y, w);
+    }
+
+    /// <summary>
+    /// The item card's frame and header: icon, name, network pill, address, the note (or the type), the rows. The frame is
+    /// <paramref name="extra"/> taller than the header (a guest card's items go there); <paramref name="noteBelow"/>: the note
+    /// is drawn under them instead, and the type takes its line. Returns the element and the header's height.
+    /// </summary>
+    internal (SvgEl El, double H) ItemFace(ItemNode gst, double x, double y, double w, double extra = 0, bool noteBelow = false)
+    {
+        if (gst.HasPool) return (_pool ??= new PoolRenderer(d, this)).Box(gst, x, y, w, card: true, null, extra);
+        var g = d.Group("item-card");
+        var col = Ctx.VlanColor(gst.Vlan, T.TrunkBorder);
+        var h = 84 + (gst.Rows.Count > 0 ? 8 + gst.Rows.Count * 21 : 0);
+        g.Add(d.Rect(x, y, w, h + extra, rx: 12, fill: T.Panel, stroke: col + "99", sw: 1.5));
+        g.Add(d.Icon(ZoneRenderer.IconOf(gst), x + 16, y + 14, 34));
+        if (gst.Docker) g.Add(DockerBadge(x + 2, y + 2));
+        var pillW = 0.0;
+        if (gst.Vlan is not null)
+        {
+            var (pill, pw) = d.Pill(x + w - 14, y + 16, Ctx.VlanTag(gst.Vlan), col, 10.5, mono: true, h: 19, pad: 6, anchor: "end");
+            g.Add(pill);
+            pillW = pw + 10;
+        }
+        g.Add(d.Text(x + 60, y + 32, gst.Name, 17, T.Text, 600, maxWidth: w - 74 - pillW - Draw.DotsWidth(Ctx.OverlaysOf(gst).Count)));
+        if (Ctx.OverlaysOf(gst) is { Count: > 0 } ov)
+            g.Add(d.OverlayDots(x + 60 + Math.Min(d.Width(gst.Name, 17, 600), w - 74 - pillW - Draw.DotsWidth(ov.Count)) + 8, y + 26, ov));
+        g.Add(d.Addr(x + 60, y + 51, gst.Ip, gst.Host, gst.Internal, col, maxWidth: w - 74));
+        // the note, else the type ("CT 101", "DOCKER"); with a note, the type goes to the right unless the note starts with it
+        var note = noteBelow ? gst.TypeLabel : gst.Note ?? gst.TypeLabel;
+        var typeW = 0.0;
+        if (!noteBelow && gst.Note is not null && gst.TypeLabel is { } type && !gst.Note.StartsWith(type, StringComparison.OrdinalIgnoreCase))
+        {
+            g.Add(d.Text(x + w - 14, y + 69, type, 12, T.Faint, 500, "end", mono: true));
+            typeW = d.Width(type, 12, 500, true) + 12;
+        }
+        g.Add(d.Text(x + 60, y + 69, note, 12.5, T.Muted, maxWidth: w - 74 - typeW));
+        for (var k = 0; k < gst.Rows.Count; k++)
+            g.Add(Row(gst.Rows[k], x + 18, y + 84 + k * 21, 160, w - 36));
+        return (g, h);
+    }
+
+    /// <summary>Room for the note on an item card <paramref name="w"/> wide (the type at the right takes some, unless the note
+    /// starts with it).</summary>
+    internal double NoteRoom(ItemNode gst, double w)
+    {
+        var typeW = gst.Note is not null && gst.TypeLabel is { } type && !gst.Note.StartsWith(type, StringComparison.OrdinalIgnoreCase)
+            ? d.Width(type, 12, 500, true) + 12 : 0;
+        return w - 74 - typeW;
+    }
+
+    /// <summary>One row of an item: an app, a dataset or a share (icon, name, then its public host or a note).</summary>
+    public SvgEl Row(ItemRow a, double x, double y, double hostDx, double w)
+    {
+        var g = d.Group();
+        if (a.Icon is not null) g.Add(d.Icon(a.Icon, x, y, 17));
+        g.Add(d.Text(x + 24, y + 13, a.Name, 12.5, T.Text, 600, maxWidth: hostDx - 30));
+        if (!string.IsNullOrWhiteSpace(a.Host))
+            g.Add(d.Text(x + hostDx, y + 13, Ctx.Fqdn(a.Host!), 11, T.Link, 500, mono: true, maxWidth: w - hostDx));
+        else
+            g.Add(d.Text(x + hostDx, y + 13, a.Note, 11.5, T.Muted, maxWidth: w - hostDx));
+        return g;
+    }
+
+    /// <summary>Small Docker whale on a corner = this item runs its apps as Docker containers.</summary>
+    public SvgEl DockerBadge(double x, double y)
+    {
+        var g = d.Group();
+        g.Add(new SvgEl("circle").A("cx", x).A("cy", y).A("r", 12).A("fill", T.Panel).A("stroke", "#2f6fb0").A("stroke-width", 1.2));
+        g.Add(d.Icon("glyph-docker", x - 8.5, y - 8.5, 17));
+        return g;
+    }
+}

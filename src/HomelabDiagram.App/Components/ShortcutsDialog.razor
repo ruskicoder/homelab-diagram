@@ -1,0 +1,67 @@
+@if (Open)
+{
+    <div class="modal-backdrop" @onclick="() => OpenChanged.InvokeAsync(false)">
+        <div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="keys-title" @onclick:stopPropagation="true">
+            <header class="modal-head">
+                <h2 id="keys-title">@L["Keyboard and mouse"]</h2>
+                <button type="button" class="icon-btn" data-close aria-label="@L["Close"]" @onclick="() => OpenChanged.InvokeAsync(false)">×</button>
+            </header>
+            <div class="modal-body">
+                @foreach (var (group, rows) in Groups)
+                {
+                    <section class="keys">
+                        <h3 class="subhead">@L[group]</h3>
+                        <dl>
+                            @foreach (var (keys, what) in rows)
+                            {
+                                <dt><kbd>@keys</kbd></dt>
+                                <dd>@L[what]</dd>
+                            }
+                        </dl>
+                    </section>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    private static readonly (string, (string, string)[])[] Groups =
+    [
+        (N("Canvas"), [
+            ("Scroll / Space + drag", N("Pan")), ("Ctrl + scroll", N("Zoom")), ("Ctrl+0", N("Fit the diagram")),
+            ("Drag on empty canvas", N("Select with a box")), ("Shift + click", N("Add to the selection")),
+            ("Double-click / F2", N("Rename")), ("Right-click", N("Actions for an item")),
+        ]),
+        (N("Editing"), [
+            ("Ctrl+Z", N("Undo")), ("Ctrl+Shift+Z", N("Redo")), ("Ctrl+C / X / V", N("Copy, cut, paste")),
+            ("Ctrl+D", N("Duplicate")), ("Delete", N("Delete (the selected ports, when a port is selected)")), ("Arrow keys", N("Nudge (Shift: bigger steps)")),
+            ("Click a port / Shift + click", N("Select a port / add another port of the card")), ("Esc", N("Let go of the selected ports, then of the card")),
+            ("Ctrl+Shift+L", N("Lock or unlock (a locked one stays in place; click its name to select it)")),
+            ("Alt + drag", N("Move without snapping")), ("Drag from a port", N("Connect a cable")),
+            ("Drag the dot of a selected card", N("Add a power, Wi-Fi, tunnel or flow link")),
+            ("Drag the end of a selected link", N("Plug it into another port, card or chip")),
+        ]),
+        (N("File"), [
+            ("Ctrl+S", N("Save the project file")), ("Ctrl+O", N("Open a project file")), ("Ctrl+E", N("Export an image")),
+        ]),
+        (N("Outline"), [
+            ("Ctrl+F", N("Search the outline")), ("Enter", N("Select the first match and show it")),
+            ("↑ ↓ / ← →", N("Move through the tree, fold and unfold")), ("Drag a row", N("Move it into another container")),
+        ]),
+        (N("Inventory"), [
+            ("Ctrl+F", N("Filter the list")), ("↑ ↓ / Home / End", N("Move between rows; the details follow")),
+            ("Enter / double-click", N("Show the row's details")), ("Esc", N("Close the details")), ("Ctrl+E", N("Export the list")),
+        ]),
+        (N("Inventory, editing"), [
+            ("↑ ↓ ← → / Tab", N("Move between cells; Tab after the last one goes to the add row")),
+            ("Enter / F2 / typing / double-click", N("Edit the cell (Enter saves, Esc cancels)")),
+            ("↑ ↓ in a list", N("Move the choice; Enter takes it")), ("Space / Ctrl + click", N("Tick the row")),
+            ("Shift + click / Shift + ↑ ↓", N("Tick a range of rows")), ("Ctrl+A", N("Tick every shown row")),
+            ("Delete", N("Delete the ticked rows")), ("Esc", N("Clear the ticks, then stop editing")),
+        ]),
+    ];
+}

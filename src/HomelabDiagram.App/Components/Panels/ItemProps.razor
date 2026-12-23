@@ -1,0 +1,285 @@
+@using HomelabDiagram.Core.Model
+@using HomelabDiagram.App.Components.Fields
+@inherits NodePropsBase<ItemNode>
+
+@{
+    var g = Node;
+    // a pool, a share or a Zigbee device has no web UI and runs nothing: those fields only show when they hold something
+    var plain = PlainItem(g);
+    var rows = RowWords(g);
+    // what runs in it (a VM's pools, a Docker VM's containers), one level deep: not in an item inside an item
+    var inside = State.Project.Children(g.Id).ToList();
+    var canHold = HomelabDiagram.Core.Commands.Command.CanHold(State.Project, g, g, holds: false);
+}
+<section class="panel-section">
+    <TextField Label="@L["Name"]" Value="@g.Name" ValueChanged="v => Set(g, g with { Name = v ?? g.Name })" />
+    <SelectField Label="@L["Type"]" Value="@(g.Type.Length == 0 ? null : g.Type)" Options="Loc(NodeKinds.ItemTypes)" AllowEmpty AllowCustom
+                 CustomPlaceholder="@L["e.g. LXC, Jail, VOLUME"]" Hint="@L["Shown before the ID, e.g. CT 149. A type from the list also brings its icon, unless you picked one."]"
+                 ValueChanged='v => Set(g, HomelabDiagram.Core.Templates.TemplateSet.BuiltIn.WithType(g, v ?? ""))' />
+    <TextField Label="@L["ID"]" Mono Value="@g.Ref" Placeholder="@L["e.g. {0}", "149"]" Hint="@L["Proxmox VMID, pod or container name; shown after the type"]"
+               ValueChanged="v => Set(g, g with { Ref = v })" />
+    <TextField Label="@L["Note"]" Value="@g.Note" Placeholder="@L["e.g. {0}", NotePlaceholder(g)]" ValueChanged="v => Set(g, g with { Note = v })" />
+    <IconList Icons="g.Icons" Max="4" IconsChanged="v => Set(g, g with { Icons = [.. v] })" Pick="() => PickIcon(n => Set(g, g with { Icons = g.Icons.Add(n) }))" />
+    @if (CanRunDocker(g) || g.Docker)
+    {
+        <CheckField Label="@L["Runs Docker"]" Value="g.Docker" Hint="@L["Adds the Docker badge"]" ValueChanged="v => Set(g, g with { Docker = v })" />
+    }
+    @if (State.Project.Find(g.Parent ?? "") is ZoneNode)
+    {
+        <NumberField Label="@L["Column"]" Value="g.Column + 1" Min="1" Max="12" Hint="@L["Or drag the chip to another column"]"
+                     ValueChanged="v => Set(g, g with { Column = Math.Max(0, (int)(v ?? 1) - 1) })" />
+    }
+    else if (State.Project.Find(g.Parent ?? "") is DeviceNode && inside.Count == 0)
+    {
+        @* directly in a device it is a wide card: say how to get the compact chips, and do it in one click *@
+        <div class="field">
+            <p class="field-hint">@L["Directly in a device it is a wide card. In a zone it is a compact chip, side by side with others."]</p>
+            <div class="button-row">
+                <button type="button" class="btn ghost small" @onclick="() => PutInZone(g)">@L["Put in a zone"]</button>
+            </div>
+        </div>
+    }
+</section>
+@* a pool's disks and how full it is: on a pool, or on any item that has them *@
+@if (IsPool(g) || g.Pool is not null)
+{
+    var pool = g.Pool ?? new PoolInfo();
+    <section class="panel-section">
+        <h3>@L["Usage"]</h3>
+        <NumberField Label="@L["Used (%)"]" Value="pool.UsedPercent" Min="0" Max="100" Hint="@L["The bar turns orange from 85 %"]"
+                     ValueChanged="v => Set(g, WithPool(g, p => p with { UsedPercent = v is { } n ? Math.Clamp(n, 0, 100) : null }))" />
+        <div class="field-pair">
+            <TextField Label="@L["Free"]" Value="@pool.Free" Placeholder="@L["e.g. {0}", "44.2 TiB"]" ValueChanged="v => Set(g, WithPool(g, p => p with { Free = v }))" />
+            <TextField Label="@L["Usable"]" Value="@pool.Usable" Placeholder="@L["e.g. {0}", "85.6 TiB"]" ValueChanged="v => Set(g, WithPool(g, p => p with { Usable = v }))" />
+        </div>
+        <TextField Label="@L["Summary"]" Value="@pool.Layout" Placeholder="@SummaryPlaceholder(pool)"
+                   Hint="@L["Shown after the name. Empty: the disks counted by kind."]" ValueChanged="v => Set(g, WithPool(g, p => p with { Layout = v }))" />
+    </section>
+    <section class="panel-section">
+        <div class="section-head">
+            <h3>@L["Disks"] <span class="count">@pool.Vdevs.Count</span></h3>
+            <button type="button" class="btn ghost small" disabled="@(pool.Vdevs.Count >= HomelabDiagram.Core.Commands.Command.MaxVdevs)"
+                    @onclick='() => Set(g, WithPool(g, p => p with { Vdevs = p.Vdevs.Add(NewVdev(p)) }))'>@L["Add vdev"]</button>
+        </div>
+        @if (pool.Vdevs.Count == 0)
+        {
+            <p class="empty-inline">@L["One entry per vdev or disk group (data, special, log, cache…): its layout, its disks and their model. Each disk is drawn on the pool."]</p>
+        }
+        @for (var i = 0; i < pool.Vdevs.Count; i++)
+        {
+            var idx = i;
+            var v = pool.Vdevs[i];
+            <details class="item">
+                <summary><span class="item-title">@(v.Title ?? L["Disk group"].Value)</span><span class="item-sub">@(v.ModelLine ?? $"{v.Count} × {PoolVdev.DiskName(v.Disk)}")</span></summary>
+                <div class="item-body">
+                    <div class="field-pair">
+                        <SelectField Label="@L["Role"]" Value="@v.Role" Options="Same(VdevRoles)" AllowEmpty AllowCustom CustomPlaceholder="@L["e.g. {0}", "metadata"]"
+                                     ValueChanged="x => SetVdev(g, idx, v with { Role = x })" />
+                        <SelectField Label="@L["Layout"]" Value="@v.Layout" Options="Same(VdevLayouts)" AllowEmpty AllowCustom CustomPlaceholder="@L["e.g. {0}", "dRAID2"]"
+                                     ValueChanged="x => SetVdev(g, idx, v with { Layout = x })" />
+                    </div>
+                    <div class="field-pair">
+                        <SelectField Label="@L["Disk type"]" Value="@v.Disk.ToString()" Options="DiskKinds"
+                                     ValueChanged="x => SetVdev(g, idx, v with { Disk = Enum.TryParse<DiskKind>(x, out var k) ? k : v.Disk })" />
+                        <NumberField Label="@L["Disks"]" Value="v.Count" Min="1" Max="HomelabDiagram.Core.Commands.Command.MaxDisks"
+                                     ValueChanged="x => SetVdev(g, idx, v with { Count = Math.Clamp((int)(x ?? 1), 1, HomelabDiagram.Core.Commands.Command.MaxDisks) })" />
+                    </div>
+                    <TextField Label="@L["Model"]" Value="@v.Model" Placeholder="@L["e.g. {0}", "Seagate Exos 16 TB"]" Hint="@L["Shown with the count, e.g. 7× Seagate Exos 16 TB"]"
+                               ValueChanged="x => SetVdev(g, idx, v with { Model = x })" />
+                    <TextField Label="@L["Note"]" Value="@v.Note" Placeholder="@(Redundancy(v) ?? L["e.g. {0}", L["metadata · 22 / 118 GiB used"]].Value)"
+                               Hint="@L["Empty: how many disks may fail, told from the layout"]" ValueChanged="x => SetVdev(g, idx, v with { Note = x })" />
+                    <div class="item-actions">
+                        <button type="button" class="btn ghost small" disabled="@(idx == 0)" @onclick="() => Set(g, WithPool(g, p => p with { Vdevs = Move(p.Vdevs, idx, -1) }))">@L["Move up"]</button>
+                        <button type="button" class="btn danger-ghost small" @onclick="() => Set(g, WithPool(g, p => p with { Vdevs = p.Vdevs.RemoveAt(idx) }))">@L["Delete vdev"]</button>
+                    </div>
+                </div>
+            </details>
+        }
+    </section>
+}
+<section class="panel-section">
+    <h3>@L["Address"]</h3>
+    @if (InZone(g))
+    {
+        <TextField Label="@L["IP address"]" Mono Value="@g.Ip" Placeholder="@IpPlaceholder(g)" Hint="@IpHint(g)" ValueChanged="v => Set(g, g with { Ip = v })" />
+    }
+    else
+    {
+        <IpField Label="@L["IP address"]" Value="@g.Ip" Network="@g.Vlan" NodeId="@g.Id" Placeholder="@IpPlaceholder(g)" Hint="@IpHint(g)" ValueChanged="v => Set(g, g with { Ip = v })" />
+    }
+    <SelectField Label="@L["Network"]" Value="@g.Vlan" Options="VlanOptions" AllowEmpty Hint="@(State.Project.Find(g.Parent ?? "") is ItemNode ? L["Only when it differs from the network of the item it is in"] : L["Inside a zone: only when it differs from the zone's network"])" ValueChanged="v => Set(g, g with { Vlan = v })" />
+    @if (!plain || g.Host is not null)
+    {
+        <TextField Label="@L["Public host"]" Mono Value="@g.Host" Hint="@L["Shown as host.your-domain in blue"]" ValueChanged="v => Set(g, g with { Host = v })" />
+    }
+    @if (!plain || g.Exposure is not null)
+    {
+        <SelectField Label="@L["Reachable from"]" Value="@g.Exposure" Options="@(Loc([("public", N("Internet (via reverse proxy)")), ("local", N("LAN / VPN only"))]))" AllowEmpty EmptyText="@L["Not set"]"
+                     ValueChanged="v => Set(g, g with { Exposure = v })" />
+    }
+    @if (!plain || g.Internal is not null)
+    {
+        <TextField Label="@L["Local name"]" Mono Value="@g.Internal" Hint="@L["Shown as name.internal when there is no public host"]" ValueChanged="v => Set(g, g with { Internal = v })" />
+    }
+    @if (!plain || g.ClusterNode is not null)
+    {
+        <TextField Label="@L["Cluster node"]" Value="@g.ClusterNode" Placeholder="@L["e.g. {0}", "pve2"]" ValueChanged="v => Set(g, g with { ClusterNode = v })" />
+    }
+    <OverlayPicker Overlays="OverlayNetworks" Selected="g.Overlays" Changed="v => Set(g, g with { Overlays = v })" />
+</section>
+<ConnectForm NodeId="@g.Id" />
+<section class="panel-section">
+    <div class="section-head">
+        <h3>@L[rows.Heading] <span class="count">@g.Rows.Count</span></h3>
+        <button type="button" class="btn ghost small" @onclick='() => Set(g, g with { Rows = g.Rows.Add(new ItemRow { Name = rows.Stem }) })'>@L[rows.Add]</button>
+    </div>
+    @if (g.Rows.Count == 0)
+    {
+        <p class="empty-inline">@L[rows.Empty]</p>
+    }
+    @for (var i = 0; i < g.Rows.Count; i++)
+    {
+        var idx = i;
+        var a = g.Rows[i];
+        <details class="item">
+            <summary><span class="item-title">@a.Name</span><span class="item-sub">@(a.Host ?? a.Note)</span></summary>
+            <div class="item-body">
+                <TextField Label="@L["Name"]" Value="@a.Name" ValueChanged='v => Set(g, g with { Rows = g.Rows.SetItem(idx, a with { Name = v ?? "" }) })' />
+                @if (!plain || a.Host is not null)
+                {
+                    <TextField Label="@L["Public host"]" Mono Value="@a.Host" ValueChanged="v => Set(g, g with { Rows = g.Rows.SetItem(idx, a with { Host = v }) })" />
+                }
+                <TextField Label="@L["Note"]" Value="@a.Note" Placeholder="@(g.Type == "POOL" ? L["e.g. {0}", "SMB · 2.1 TB"] : null)" Hint="@L["Shown when there is no public host"]" ValueChanged="v => Set(g, g with { Rows = g.Rows.SetItem(idx, a with { Note = v }) })" />
+                <IconList Label="@L["Icon"]" Icons="@(a.Icon is null ? [] : [a.Icon])" Max="1"
+                          IconsChanged="v => Set(g, g with { Rows = g.Rows.SetItem(idx, a with { Icon = v.FirstOrDefault() }) })"
+                          Pick="() => PickIcon(n => Set(g, g with { Rows = g.Rows.SetItem(idx, a with { Icon = n }) }))" />
+                <div class="item-actions">
+                    <button type="button" class="btn ghost small" disabled="@(idx == 0)" @onclick="() => Set(g, g with { Rows = Move(g.Rows, idx, -1) })">@L["Move up"]</button>
+                    <button type="button" class="btn danger-ghost small" @onclick="() => Set(g, g with { Rows = g.Rows.RemoveAt(idx) })">@L[rows.Delete]</button>
+                </div>
+            </div>
+        </details>
+    }
+</section>
+
+@if (inside.Count > 0 || (canHold && !plain))
+{
+<section class="panel-section">
+    <h3>@L["Inside"] <span class="count">@inside.Count</span></h3>
+    @if (inside.Count == 0)
+    {
+        <p class="empty-inline">@L["Pools, containers or apps with an address of their own that run in it, such as a TrueNAS VM's pools or a Docker VM's containers. They are drawn inside its card."]</p>
+    }
+    else
+    {
+        <p class="area-inside">@string.Join(", ", inside.Select(n => n.DisplayName))</p>
+        @if (!canHold)
+        {
+            <p class="field-hint">@L["It is inside {0}: an item inside an item holds nothing, so these aren't drawn. Select each and use Move to… to put it elsewhere.",State.Project.Find(g.Parent ?? "")?.DisplayName ?? ""]</p>
+        }
+    }
+    @if (canHold)
+    {
+        @if (inside.Count > 0 && State.Project.Find(g.Parent ?? "") is DeviceNode)
+        {
+            <NumberField Label="@L["Columns"]" Value="g.Columns ?? 1" Min="1" Max="HomelabDiagram.Core.Commands.Command.MaxItemColumns"
+                         Hint="@L["The items inside it side by side. In a zone they are one below the other."]"
+                         ValueChanged="v => Set(g, g with { Columns = v is { } n && n > 1 ? Math.Min((int)n, HomelabDiagram.Core.Commands.Command.MaxItemColumns) : null })" />
+        }
+        <div class="button-row">
+            <button type="button" class="btn ghost small" @onclick='() => AddInside(g, "pool")'>@L["Add pool"]</button>
+            <button type="button" class="btn ghost small" @onclick='() => AddInside(g, "docker")'>@L["Add container"]</button>
+            <button type="button" class="btn ghost small" @onclick='() => AddInside(g, "app")'>@L["Add app item"]</button>
+        </div>
+    }
+</section>
+}
+
+@code {
+    /// <summary>Move an item from its device into the device's zone for its type, or a new one: a chip. It stays selected.</summary>
+    private void PutInZone(ItemNode g)
+    {
+        if (HomelabDiagram.Core.Commands.Zones.PutIn(State.Project, g) is { } put) State.Dispatch(put);
+    }
+
+    /// <summary>Add pool, container or app inside the item: the new one is selected.</summary>
+    private void AddInside(ItemNode g, string template)
+    {
+        if (HomelabDiagram.Core.Templates.TemplateSet.BuiltIn.Find(template) is not { } t) return;
+        var r = State.Dispatch(new HomelabDiagram.Core.Commands.AddNode { Node = t.Create() with { Parent = g.Id } });
+        if (r.Ok) State.SelectNode(r.Created[0]);
+    }
+
+    /// <summary>A chip in a zone without an IP shows ".ref": say so where the IP is typed, so the address can be found and changed.</summary>
+    private string? DerivedIp(ItemNode g) => g.Ip is null ? Search.ShownIp(State.Project, g) : null;
+
+    private string IpPlaceholder(ItemNode g) =>
+        DerivedIp(g) is { } ip ? L["from the ID: {0}", ip] : InZone(g) ? L["e.g. {0}", ".49"] : L["e.g. {0}", "10.0.20.49"];
+
+    private string? IpHint(ItemNode g)
+    {
+        if (DerivedIp(g) is { } ip)
+            return Search.FullIp(State.Project, g) is { } full
+                ? L["Empty: the chip shows {0} ({1}), the ID as the last part. Type an address to use another one.", ip, full]
+                : L["Empty: the chip shows {0}, the ID as the last part. Type an address to use another one.", ip];
+        return InZone(g) ? L["Inside a zone, the last part is enough: .49"] : null;
+    }
+
+    private bool InZone(ItemNode g) => Search.InZone(State.Project, g);
+
+    /// <summary>Pools, shares and Zigbee devices: no web UI, no Docker, nothing reachable by name.</summary>
+    private static bool PlainItem(ItemNode g) => g.Type.Trim().ToUpperInvariant() is "POOL" or "SHARE" or "ZB";
+
+    /// <summary>"Runs Docker" (the badge on a VM or container that runs its apps in Docker): containers, VMs and own types.</summary>
+    private static bool CanRunDocker(ItemNode g) => g.Type.Trim().ToUpperInvariant() is not ("DOCKER" or "APP" or "POD" or "POOL" or "SHARE" or "ZB");
+
+    /// <summary>What an item's rows are: apps in a container or VM, datasets and shares in a pool, plain rows otherwise.</summary>
+    private static (string Heading, string Add, string Delete, string Stem, string Empty) RowWords(ItemNode g) => g.Type.Trim().ToUpperInvariant() switch
+    {
+        "CT" or "VM" or "DOCKER" or "APP" or "POD" =>
+            (N("Apps"), N("Add app"), N("Delete app"), "App", N("Several apps in one container or VM (e.g. Docker) get one row each.")),
+        "POOL" => (N("Datasets and shares"), N("Add share"), N("Delete share"), "share", N("One row per dataset or share, with SMB, NFS or its size as the note.")),
+        _ => (N("Rows"), N("Add row"), N("Delete row"), "Row", N("One row per app in a container (e.g. Docker), or per dataset or share in a storage pool.")),
+    };
+
+    private static bool IsPool(ItemNode g) => g.Type.Trim().ToUpperInvariant() == "POOL";
+
+    /// <summary>The item with its pool changed; without a pool when nothing is left in it (the file stays as before).</summary>
+    private static ItemNode WithPool(ItemNode g, Func<PoolInfo, PoolInfo> change)
+    {
+        var p = change(g.Pool ?? new PoolInfo());
+        return g with { Pool = p.HasContent || !string.IsNullOrWhiteSpace(p.Layout) ? p : null };
+    }
+
+    private void SetVdev(ItemNode g, int idx, PoolVdev v) => Set(g, WithPool(g, p => p with { Vdevs = p.Vdevs.SetItem(idx, v) }));
+
+    /// <summary>The first vdev holds the data (a mirror of two hard disks); another one starts as a copy of the last, so a
+    /// pool of several mirrors is quick to add, without its note.</summary>
+    private static PoolVdev NewVdev(PoolInfo p) =>
+        p.Vdevs.Count == 0 ? new PoolVdev { Role = "data", Layout = "mirror", Disk = DiskKind.Hdd, Count = 2 } : p.Vdevs[^1] with { Note = null };
+
+    private string SummaryPlaceholder(PoolInfo p) => (p with { Layout = null }).Summary ?? L["e.g. {0}", "7 HDD + 2 SSD"].Value;
+
+    /// <summary>The note a vdev shows when it has none: how many disks may fail (the renderer's text).</summary>
+    private string? Redundancy(PoolVdev v) => v.DisksMayFail switch
+    {
+        null => null,
+        0 => L["no redundancy"],
+        1 => L["1 disk may fail"],
+        var n => L["{0} disks may fail", n],
+    };
+
+    private static readonly string[] VdevRoles = ["data", "special", "log", "cache", "spare", "dedup"];
+    private static readonly string[] VdevLayouts = ["RAIDZ1", "RAIDZ2", "RAIDZ3", "mirror", "stripe", "single disk", "SHR", "SHR-2", "RAID1", "RAID5", "RAID6", "RAID10"];
+    private static readonly (string, string)[] DiskKinds = [(nameof(DiskKind.Hdd), "HDD"), (nameof(DiskKind.Ssd), "SSD"), (nameof(DiskKind.Nvme), "NVMe")];
+
+    /// <summary>Options whose text is their value: storage words stay as typed in the file.</summary>
+    private static IEnumerable<(string, string)> Same(IEnumerable<string> values) => values.Select(v => (v, v));
+
+    private string NotePlaceholder(ItemNode g) => g.Type switch
+    {
+        "POOL" => L["hourly snapshots"],
+        "APP" or "DOCKER" => L["DNS ad blocker"],
+        _ => L["reverse proxy · SSO"],
+    };
+}

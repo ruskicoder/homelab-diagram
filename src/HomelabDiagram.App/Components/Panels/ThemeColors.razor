@@ -1,0 +1,82 @@
+@using System.Text.Json.Nodes
+@using HomelabDiagram.Core.Commands
+@using HomelabDiagram.Core.Themes
+@using HomelabDiagram.App.Services
+@inject EditorState State
+
+<section class="panel-section">
+    <div class="section-head">
+        <h3>@L["Colours"]</h3>
+        <button type="button" class="btn ghost small" disabled="@(State.Project.ThemeColors.Count == 0)" @onclick="ResetAll">@L["Reset all colours"]</button>
+    </div>
+    <p class="field-hint">@L["Changes apply to the canvas and to exports, and are saved in the project file. Network colours are set in the Networks tab."]</p>
+    @* 31 colours: closed until asked for, so the Project tab stays short *@
+    <details class="item">
+        <summary>
+            <span class="item-title">@L["Theme colours"]</span>
+            <span class="item-sub">@(State.Project.ThemeColors.Count == 0 ? L["all from the theme"] : L["{0} changed", State.Project.ThemeColors.Count])</span>
+        </summary>
+        <div class="item-body">
+    @foreach (var (group, keys) in Groups)
+    {
+        <div class="color-group">
+            <h4 class="subhead">@L[group]</h4>
+            @foreach (var key in keys)
+            {
+                var overridden = State.Project.ThemeColors.ContainsKey(key);
+                var value = Current.Color(key);
+                <div class="color-item">
+                    <label for="tc-@key">@L[Names[key]]</label>
+                    <div class="color-row">
+                        <input id="tc-@key" type="color" value="@Normalize(value)" @onchange="e => Set(key, (string?)e.Value)" />
+                        <span class="mono muted">@value</span>
+                        @if (overridden)
+                        {
+                            <button type="button" class="link-btn" aria-label="@L["Reset {0} to the theme colour", L[Names[key]]]" @onclick="() => Set(key, null)">@L["Reset"]</button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+        </div>
+    </details>
+</section>
+
+@code {
+    private Theme Current => State.Layout.Ctx.Theme;
+
+    private static readonly (string, string[])[] Groups =
+    [
+        (N("Canvas"), ["background", "grid", "selection"]),
+        (N("Cards"), ["panel", "panel2", "chip", "border", "switchFill", "cloudFill", "cloudEdge"]),
+        (N("Text"), ["text", "muted", "faint", "link", "accent"]),
+        (N("Cables and ports"), ["trunk", "trunkBorder", "unknown", "jackFree", "jackTrunk", "jackHole"]),
+        (N("Other links"), ["power", "flow"]),
+        (N("Hardware"), ["hardware", "hardwareTile", "hardwareTileBorder"]),
+        (N("Storage pools"), ["disk", "diskEdge", "diskAccent", "usageTrack", "usageWarn"]),
+    ];
+
+    private static readonly Dictionary<string, string> Names = new()
+    {
+        ["background"] = N("Background"), ["grid"] = N("Dot grid"), ["selection"] = N("Selection"),
+        ["panel"] = N("Card"), ["panel2"] = N("Card, raised"), ["chip"] = N("Chip"), ["border"] = N("Border"), ["switchFill"] = N("Switch card"),
+        ["cloudFill"] = N("Internet cloud"), ["cloudEdge"] = N("Cloud outline"),
+        ["text"] = N("Text"), ["muted"] = N("Secondary text"), ["faint"] = N("Faint text"), ["link"] = N("Public hostname"), ["accent"] = N("Accent"),
+        ["trunk"] = N("Trunk cable"), ["trunkBorder"] = N("Trunk device border"), ["unknown"] = N("Unknown network"),
+        ["jackFree"] = N("Free port"), ["jackTrunk"] = N("Trunk port"), ["jackHole"] = N("Port opening"),
+        ["power"] = N("Power link"), ["flow"] = N("Flow link"),
+        ["hardware"] = N("Hardware accent"), ["hardwareTile"] = N("Hardware tile"), ["hardwareTileBorder"] = N("Hardware tile border"),
+        ["disk"] = N("Disk"), ["diskEdge"] = N("Disk outline"), ["diskAccent"] = N("Disk accent and usage bar"),
+        ["usageTrack"] = N("Usage bar, empty part"), ["usageWarn"] = N("Usage bar, nearly full"),
+    };
+
+    /// <summary>The colour input only takes #rrggbb.</summary>
+    private static string Normalize(string c) =>
+        c.Length == 4 ? $"#{c[1]}{c[1]}{c[2]}{c[2]}{c[3]}{c[3]}" : c.Length >= 7 ? c[..7] : c;
+
+    private void Set(string key, string? value) =>
+        State.Dispatch(new SetThemeColors { Colors = new JsonObject { [key] = value } });
+
+    private void ResetAll() => State.Dispatch(new SetThemeColors { Colors = [], ResetAll = true });
+}

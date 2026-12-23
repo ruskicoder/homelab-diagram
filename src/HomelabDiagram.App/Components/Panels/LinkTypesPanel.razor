@@ -1,0 +1,114 @@
+@using System.Globalization
+@using HomelabDiagram.Core.Model
+@using HomelabDiagram.Core.Commands
+@using HomelabDiagram.Core.Templates
+@using HomelabDiagram.App.Services
+@using HomelabDiagram.App.Components.Fields
+@inject EditorState State
+
+@* The project's own kinds of link (HDMI, USB, audio…): each has a look, a legend row and a Layers switch; they are shared as a
+   template file (TypeFilesPanel). *@
+<section class="panel-section">
+    <div class="section-head">
+        <h3>@L["Link types"] <span class="count">@Types.Count</span></h3>
+        @if (Types.Count > 0)
+        {
+            <button type="button" class="btn ghost small" @onclick="Add">@L["Add link type"]</button>
+        }
+    </div>
+    @if (Types.Count == 0)
+    {
+        <div class="empty-state compact">
+            <svg class="empty-icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 7h18" stroke-dasharray="3 3"/><path d="M3 12h18"/><path d="M3 17h14"/><path d="m17 14 4 3-4 3"/></g></svg>
+            <h4>@L["No link types yet"]</h4>
+            <p>@L["Your own kinds of link for what isn't a network cable: HDMI, USB, audio, a fieldbus. Each has its own look, a row in the legend and a switch in Layers."]</p>
+            <button type="button" class="btn primary" @onclick="Add">@L["Add first link type"]</button>
+        </div>
+    }
+    @foreach (var t in Types)
+    {
+        var uses = Uses(t.Id);
+        <details class="item" open="@(t.Id == _justAdded)">
+            <summary>
+                @((MarkupString)LinkKinds.TypeSample(t))
+                <span class="item-title">@t.Name</span>
+                <span class="item-sub">@(uses switch { 0 => L["not used yet"], 1 => L["1 link"], var n => L["{0} links", n] })</span>
+            </summary>
+            <div class="item-body">
+                <TextField Label="@L["Name"]" Value="@t.Name" Hint="@L["Shown in the Kind menus, the legend and Layers"]"
+                           ValueChanged="x => { if (!string.IsNullOrWhiteSpace(x)) Set(t, t with { Name = x.Trim() }); }" />
+                <div class="field">
+                    <label for="lt-@t.Id">@L["Colour"]</label>
+                    <div class="color-row">
+                        <input id="lt-@t.Id" type="color" value="@t.Color" @onchange="e => Set(t, t with { Color = (string)e.Value! })" />
+                        <span class="mono muted">@t.Color</span>
+                    </div>
+                </div>
+                <SelectField Label="@L["Line"]" Value="@Key(t.Pattern)" Options="Patterns" ValueChanged="x => Set(t, t with { Pattern = Parse(x, t.Pattern) })" />
+                <NumberField Label="@L["Width"]" Value="t.Width" Min="LinkType.MinWidth" Max="LinkType.MaxWidth" Step="0.2"
+                             Hint="@L["{0} to {1} px: only network cables are drawn thicker.", F(LinkType.MinWidth), F(LinkType.MaxWidth)]"
+                             ValueChanged="x => SetWidth(t, x)" />
+                <SelectField Label="@L["At the start"]" Value="@Key(t.Start)" Options="Marks" Hint="@L["The end the link is drawn from"]"
+                             ValueChanged="x => Set(t, t with { Start = Parse(x, t.Start) })" />
+                <SelectField Label="@L["At the end"]" Value="@Key(t.End)" Options="Marks" Hint="@L["The end the link goes to"]"
+                             ValueChanged="x => Set(t, t with { End = Parse(x, t.End) })" />
+                <div class="item-actions">
+                    <span class="muted" title="@L["Key in the project file: {0}", t.Id]">@L["Key: {0}", t.Id]</span>
+                    <button type="button" class="btn danger-ghost small" @onclick="() => Remove(t, uses)">@L["Delete link type"]</button>
+                </div>
+            </div>
+        </details>
+    }
+</section>
+
+@code {
+    private string? _justAdded;
+
+    private IReadOnlyList<LinkType> Types => State.Project.LinkTypes;
+
+    private int Uses(string id) => State.Project.Links.Count(l => l.Kind == LinkKind.Console && l.Type == id);
+
+    private static string F(double v) => v.ToString("0.#", CultureInfo.CurrentCulture);
+
+    /// <summary>The file's word for a pattern or mark ("dashDot", "arrow").</summary>
+    private static string Key<T>(T e) where T : struct, Enum => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(e.ToString());
+
+    private static T Parse<T>(string? key, T fallback) where T : struct, Enum =>
+        Enum.GetValues<T>().FirstOrDefault(e => Key(e) == key, fallback);
+
+    private IEnumerable<(string, string)> Patterns =>
+    [
+        (Key(LinePattern.Solid), L["Solid"]), (Key(LinePattern.Dashed), L["Dashed"]), (Key(LinePattern.LongDash), L["Long dashes"]),
+        (Key(LinePattern.Dotted), L["Dotted"]), (Key(LinePattern.DashDot), L["Dash-dot"]),
+    ];
+
+    private IEnumerable<(string, string)> Marks =>
+    [
+        (Key(LinkEndMark.None), L["Nothing"]), (Key(LinkEndMark.Arrow), L["Arrow"]), (Key(LinkEndMark.Dot), L["Dot"]), (Key(LinkEndMark.Plug), L["Plug"]),
+    ];
+
+    private void Add()
+    {
+        var t = TypeImport.NewLinkType(State.Project, L["Link type {0}", Types.Count + 1]);
+        if (State.Dispatch(new AddLinkType { LinkType = t }).Ok) _justAdded = t.Id;
+    }
+
+    private void SetWidth(LinkType t, double? w)
+    {
+        if (w is not { } v) return;
+        Set(t, t with { Width = Math.Round(Math.Clamp(v, LinkType.MinWidth, LinkType.MaxWidth), 1) });
+    }
+
+    private void Set(LinkType before, LinkType after)
+    {
+        var patch = Patch.Diff(ProjectJson.ToJsonObject(before), ProjectJson.ToJsonObject(after), ["id"]);
+        if (patch.Count > 0) State.Dispatch(new SetLinkType { Id = before.Id, Props = patch });
+    }
+
+    private void Remove(LinkType t, int uses)
+    {
+        if (!State.Dispatch(new RemoveLinkType { Id = t.Id }).Ok) return;
+        if (uses > 0) State.Notify(uses == 1 ? L["Deleted {0}: its link is a console link now.", t.Name] : L["Deleted {0}: its {1} links are console links now.", t.Name, uses], undoable: true);
+    }
+
+}

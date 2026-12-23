@@ -1,0 +1,72 @@
+@using HomelabDiagram.Core.Model
+@using HomelabDiagram.Core.Templates
+@using HomelabDiagram.App.Services
+@inject EditorState State
+@inject JsBridge Js
+
+@* Link and port types shared as one template file: an "AV pack" is an HDMI link type and an HDMI port type together. *@
+<section class="panel-section">
+    <div class="section-head">
+        <h3>@L["Share link and port types"]</h3>
+    </div>
+    <p class="field-hint">@L["Export saves this diagram's link and port types as a template file to share, for example on GitHub. Import adds those of such a file, or of another diagram's project file. A diagram keeps the types it uses."]</p>
+    <div class="button-row">
+        <button type="button" class="btn ghost small" @onclick="Import">@L["Import from file…"]</button>
+        <button type="button" class="btn ghost small" disabled="@(None)" @onclick="Export">@L["Export to file…"]</button>
+    </div>
+</section>
+
+@code {
+    private bool None => State.Project.LinkTypes.Count == 0 && State.Project.PortTypes.Count == 0;
+
+    private async Task Export()
+    {
+        var p = State.Project;
+        var name = await Js.Invoke<string?>("saveText", "types.templates.json", TemplateFile.WriteTypes(p.LinkTypes, p.PortTypes), "application/json");
+        if (name is not null) State.Notify(L["Saved {0}. Share it, for example on GitHub, and others can import it.", name]);
+    }
+
+    private async Task Import()
+    {
+        var file = await Js.Invoke<OpenedFile?>("openText", ".json,application/json");
+        if (file is null) return;
+        var read = TemplateFile.Read(file.Text);
+        // another diagram: its link and port types
+        if (read.File is null && ProjectJson.LooksLikeProject(file.Text) && FromProject(file.Text) is { } types)
+            read = new TemplateFileResult(types, []);
+        if (read.File is not { } f)
+        {
+            State.Fail(read.Problems.Count > 0 ? L[read.Problems[0].Text, read.Problems[0].Args] : L["This is not a template file."]);
+            return;
+        }
+        var result = TypeImport.Into(State.Project, f.LinkTypes, f.PortTypes);
+        if (result.Command is { } cmd && !State.Dispatch(cmd).Ok) return;
+        var parts = new List<string>();
+        var added = new List<string>();
+        if (result.LinkTypes > 0) added.Add(result.LinkTypes == 1 ? L["1 link type"] : L["{0} link types", result.LinkTypes]);
+        if (result.PortTypes > 0) added.Add(result.PortTypes == 1 ? L["1 port type"] : L["{0} port types", result.PortTypes]);
+        parts.Add(added.Count switch { 0 => L["No new types"], 1 => L["Added {0}", added[0]], _ => L["Added {0} and {1}", added[0], added[1]] });
+        if (result.Same > 0) parts.Add(result.Same == 1 ? L["1 was here already"] : L["{0} were here already", result.Same]);
+        if (result.Kept.Count > 0) parts.Add(L["{0} kept as in this diagram, where it looks different", string.Join(", ", result.Kept)]);
+        if (result.Renamed.Count > 0) parts.Add(L["{0} got a new key, as the project uses theirs", string.Join(", ", result.Renamed)]);
+        if (read.Problems.Count > 0) parts.Add(L["{0} skipped: {1}", read.Problems.Count, L[read.Problems[0].Text, read.Problems[0].Args].Value]);
+        if (f.Templates.Count > 0) parts.Add(L["the file's {0} device templates can't be imported yet", f.Templates.Count]);
+        State.Notify(string.Join("; ", parts) + ".", undoable: result.Added > 0);
+    }
+
+    /// <summary>The link and port types of a project file (the valid ones), or null when it can't be read.</summary>
+    private static TemplateFile? FromProject(string json)
+    {
+        try
+        {
+            var p = ProjectJson.Deserialize(json);
+            return new TemplateFile { LinkTypes = [.. p.LinkTypes.Where(t => t.Problem() is null)], PortTypes = [.. p.PortTypes.Where(t => t.Problem() is null)] };
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private sealed record OpenedFile(string Name, string Text);
+}

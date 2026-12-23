@@ -1,0 +1,169 @@
+@using HomelabDiagram.App.Services
+@using HomelabDiagram.Core.Model
+@inject EditorState State
+@implements IDisposable
+
+<aside class="sidebar right" aria-label="@L["Properties"]">
+    <div class="resizer" data-resize="right" role="separator" aria-orientation="vertical" aria-label="@L["Resize the properties panel"]" tabindex="0"></div>
+    <div class="tabs" role="tablist">
+        @foreach (var (key, label) in Tabs)
+        {
+            <button type="button" role="tab" class="tab @(Tab == key ? "active" : null)" aria-selected="@(Tab == key ? "true" : "false")"
+                    @onclick="() => Tab = key">@L[label]</button>
+        }
+    </div>
+    @* a new key for another item: the panel starts at its top instead of keeping the last item's scroll position *@
+    <div class="panel-scroll" role="tabpanel" @key="ScrollKey">
+        @if (Tab == "selection" && State.InInventory && !State.InventoryEditing)
+        {
+            @* the inventory's view mode: the selected row to read, not its form *@
+            @if (State.Selection.Single is { } rowId && State.InventoryRows.Any(r => r.Id == rowId))
+            {
+                <InventoryDetails @key="@("details:" + rowId)" Id="@rowId" OnShow="OnShow" OnEdit="OnEdit" OnPick="Pick" />
+            }
+            else if (State.Selection.Nodes.Count > 1)
+            {
+                <section class="panel-section">
+                    <h3>@L["{0} selected", State.Selection.Nodes.Count]</h3>
+                    <ul class="details-list">
+                        @foreach (var n in State.Selection.Nodes.Select(State.Project.Find).OfType<Node>())
+                        {
+                            var id = n.Id;
+                            <li>
+                                <button type="button" class="details-row" @onclick="() => Pick(id)">
+                                    <span class="details-row-name">@(string.IsNullOrWhiteSpace(n.DisplayName) ? n.Id : n.DisplayName)</span>
+                                    <span class="muted">@L[KindName(n)]</span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            else
+            {
+                <div class="empty-state compact">
+                    <svg class="empty-icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M9.5 9.5v10"/></g></svg>
+                    <h4>@L["Nothing selected"]</h4>
+                    <p>@L["Click a row to see everything about it here: its addresses, ports, what runs on it and its links."]</p>
+                </div>
+            }
+        }
+        else if (Tab == "selection")
+        {
+            @if (State.Selection.Cable is { } cid && State.Project.FindLink(cid) is { } cable)
+            {
+                @* a cable of a bond selects the bond: one link of several cables *@
+                if (Bonds.For(State.Project, cid) is { } bond)
+                {
+                    <BondProps @key="@("bond:" + bond.Members[0].Id)" Link="cable" Bond="bond" />
+                }
+                else
+                {
+                    <LinkProps @key="cid" Link="cable" />
+                }
+            }
+            else if (State.Selection.Single is { } id && State.Project.Find(id) is { } node)
+            {
+                <div class="panel-head">
+                    <span class="kind-pill">@L[KindName(node)]</span>
+                    @* where it lives can change: a container moves to the Pi (what it is: the form's Type, an item's type list) *@
+                    <span class="head-actions">
+                        @if (node.Parent is not null)
+                        {
+                            <button type="button" class="btn ghost small" @onclick='() => State.OpenNodeDialog("move", node.Id)'>@L["Move to…"]</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn ghost small lock-toggle"
+                                    title="@(node.Locked ? L["Unlock it, so it can be moved on the canvas again (Ctrl+Shift+L)"] : L["Lock it in place on the canvas (Ctrl+Shift+L)"])"
+                                    @onclick="() => State.SetLocked([node.Id], !node.Locked)">
+                                <LockIcon Open="node.Locked" />
+                                <span>@(node.Locked ? L["Unlock"] : L["Lock"])</span>
+                            </button>
+                        }
+                    </span>
+                </div>
+                @if (node.Parent is null && node.Locked)
+                {
+                    <div class="lock-note" role="status">
+                        <LockIcon />
+                        <p>
+                            <strong>@L["Locked"]</strong>
+                            <span>@(node is TitleNode or VlanTableNode or LegendNode
+                                ? L["It can't be moved, resized or box-selected on the canvas. Click the lock beside it to select it."]
+                                : L["It can't be moved, resized or box-selected on the canvas. Click its name to select it."])</span>
+                        </p>
+                    </div>
+                }
+                <NodeInfo @key="@("info:" + id)" Node="node" />
+                <NodeProps @key="id" Node="node" />
+                <section class="panel-section">
+                    @* the key is for the project file (cables, parents, AI tools): at the end, not in the header ("ID" is a VM's VMID) *@
+                    <div class="item-actions">
+                        <button type="button" class="btn danger-ghost" @onclick="State.DeleteSelection">@L["Delete {0}", L[KindName(node)].Value.ToLowerInvariant()]</button>
+                        <span class="node-id" title="@L["Key in the project file: {0}", node.Id]">@L["Key"] <span class="mono">@node.Id</span></span>
+                    </div>
+                </section>
+            }
+            else if (State.Selection.Nodes.Count > 1)
+            {
+                <EditSelected Selection="State.Selection" />
+            }
+            else
+            {
+                <div class="empty-state compact">
+                    <svg class="empty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l12 8-5 1.5 3 6-2 1-3-6L6 16z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                    <h4>@L["Nothing selected"]</h4>
+                    @if (State.InInventory)
+                    {
+                        <p>@L["Click a row to edit all of it here, or tick several rows to change them together."]</p>
+                    }
+                    else
+                    {
+                        <p>@L["Click a card, chip or link to edit it. Drag from a free port to another port to add a cable, or drag the dot on a selected card to link it another way."]</p>
+                    }
+                </div>
+            }
+        }
+        else if (Tab == "vlans")
+        {
+            <VlanPanel />
+        }
+        else
+        {
+            <ProjectPanel />
+        }
+    </div>
+</aside>
+
+@code {
+    /// <summary>The details pane's Show in diagram.</summary>
+    [Parameter] public EventCallback<string> OnShow { get; set; }
+    /// <summary>The details pane's Edit: the inventory's edit mode at that row.</summary>
+    [Parameter] public EventCallback<string> OnEdit { get; set; }
+
+    private void Pick(string id) => State.SelectNode(id);
+
+    private static readonly (string, string)[] Tabs = [("selection", N("Selection")), ("vlans", N("Networks")), ("project", N("Project"))];
+    private string Tab { get; set; } = "selection";
+    private string ScrollKey => Tab != "selection" ? Tab
+        : State.Selection.Cable is { } c ? "cable:" + c
+        : State.Selection.Single is { } id ? "node:" + id
+        : State.Selection.Nodes.Count > 1 ? "many" : "none";
+    private object? _lastSelection;
+
+    protected override void OnInitialized() => State.Changed += Changed;
+    public void Dispose() => State.Changed -= Changed;
+
+    private void Changed()
+    {
+        if (!ReferenceEquals(_lastSelection, State.Selection))
+        {
+            _lastSelection = State.Selection;
+            if (!State.Selection.IsEmpty) Tab = "selection";
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    private static string KindName(Node n) => NodeKinds.Of(n);
+}

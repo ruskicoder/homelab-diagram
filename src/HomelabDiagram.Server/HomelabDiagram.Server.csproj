@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <AssemblyName>HomelabDiagram.Server</AssemblyName>
+    <!-- `dotnet publish -r <rid>` gives one self-contained executable (+ wwwroot next to it) -->
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+    <PublishSingleFile Condition="'$(RuntimeIdentifier)' != ''">true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- HomelabDiagram.Core.xml (API docs for the IDE) is no use next to the server -->
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HomelabDiagram.App\HomelabDiagram.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- MCP at /mcp (Streamable HTTP); the tools themselves are in Core (HomelabDiagram.Core.Mcp) -->
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
+  </ItemGroup>
+
+  <!-- The editor is an executable project (WebAssembly), so the SDK hands its runtimeconfig.json to this project's
+       publish. The server doesn't run it, and the single-file bundler drops it with warning NETSDK1236. -->
+  <Target Name="DropEditorRuntimeConfigFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Filename)%(Extension)' == 'HomelabDiagram.App.runtimeconfig.json'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HomelabDiagram.Server.Tests" />
+  </ItemGroup>
+
+</Project>

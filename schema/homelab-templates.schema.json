@@ -1,0 +1,1307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Goblinmine/homelab-diagram/main/schema/homelab-templates.schema.json",
+  "title": "Homelab Diagram templates",
+  "description": "Device templates for homelab-diagram (*.templates.json): what the palette adds and Change type applies. Each template has an id, a name, a palette group and the node it makes, written as in a project file (homelab-diagram.schema.json) but without id, parent and position. Templates imported into the editor make a device, an item or an area, and name no network or card. A file with a newer schemaVersion is refused.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional link to this schema."
+    },
+    "schemaVersion": {
+      "description": "Format version of the file (1).",
+      "type": "integer"
+    },
+    "templates": {
+      "description": "The templates, in the order the palette lists them within their groups.",
+      "type": "array",
+      "items": {
+        "description": "What a thing is: an id, a name, a palette group and the node it makes. The palette adds templates, Change type applies one to an existing node (ApplyTemplate), and the planned MCP tools use the same ones. Templates are data: the built-in ones come from builtin.templates.json (BuiltIn), in the format of a template file (TemplateFile). Built-in names, groups and descriptions are English texts, translated where they are shown.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Unique key (\"switch\", \"sbc\", \"docker\"…): letters, digits, - _ . The device list's kind column and the applyTemplate command name templates by it.",
+            "type": "string"
+          },
+          "name": {
+            "description": "What the editor calls what the template makes (\"Single-board PC\"): the palette entry, Change type, the inventory's Type column.",
+            "type": "string"
+          },
+          "group": {
+            "description": "Palette heading the template is listed under (\"Network\", \"Compute\", \"Inside a device\").",
+            "type": "string"
+          },
+          "description": {
+            "description": "One line on what it is, shown under the name in Change type and as the palette entry's tooltip.",
+            "type": "string"
+          },
+          "icon": {
+            "description": "Icon of the palette entry: a built-in glyph (\"glyph-switch\") or a dashboard-icons name.",
+            "type": "string"
+          },
+          "inPalette": {
+            "description": "Listed in the palette (the default). False: only offered by Change type and the device list.",
+            "type": "boolean"
+          },
+          "alsoTypes": {
+            "description": "Other tab texts that mean the same device template (older names): a device with one of them matches it too.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "node": {
+            "description": "The node the template makes: a project-file node without id, parent and position (x, y).",
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "internet"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "down": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "up": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "ports": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "description": "Label above the jack (\"1\", \"SFP+1\", \"2.5G\").",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "short": {
+                          "description": "Label below the jack instead of the connected device's name.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "type": {
+                          "enum": [
+                            "rj45",
+                            "sfp",
+                            "coax",
+                            "other"
+                          ]
+                        },
+                        "portType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "untagged": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tagged": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ]
+                    }
+                  },
+                  "w": {
+                    "description": "Width override for top-level nodes; null = the kind's default width.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "locked": {
+                    "description": "Locked on the canvas (top-level nodes only): it can't be dragged, resized, nudged or box-selected, and arranging or making room leaves it where it is. Its name (a card's tab, an area's or a note's name, the lock badge of a panel) still selects it; what is inside it stays editable. Never drawn in an export.",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "description": "Your own notes (where the credentials are, what to replace next…). Never drawn on the diagram.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Web UI or documentation link (http:// or https://). Not drawn; an unredacted SVG export links the card title to it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "description": "Short words to find things by (\"backup\", \"critical\"). Not drawn.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "description": "Named values such as Serial, MAC, Warranty until (at most 30). A device card draws the fields marked show.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "A named value on a node: \"Serial: 2130QWR123\", \"Warranty until: 2027-03\".",
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        },
+                        "show": {
+                          "description": "Draw \"name: value\" on the device card (left out of redacted output when redaction.fields is on).",
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "description": "Every physical box: ISP router, firewall, switch, AP, workstation, server, NAS… The palette presets only differ in Role and defaults.",
+                "properties": {
+                  "kind": {
+                    "const": "device"
+                  },
+                  "role": {
+                    "description": "How the editor arranges and links it (\"Arranged as\" in the panel): isp, firewall, switch, ap, workstation, kvm, server, nas, iot, cloud, cluster, ups, pdu, other, or a text of your own (arranged as other). It decides the row it is placed in, which links it suggests (power from a UPS or PDU, Wi-Fi from an access point, a tunnel to a cloud host) and a few looks.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "description": "Full model name; null = custom build.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "ip": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "host": {
+                    "description": "Public hostname part, shown as host.domain in blue.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "internal": {
+                    "description": "Local DNS name, shown as name.internal.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "os": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "config": {
+                    "description": "Optional fourth line, e.g. \"configured as pure L2 switch\".",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "icons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "vlan": {
+                    "description": "VLAN the device lives in (border + address color).",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "trunk": {
+                    "description": "Device sits on a tagged trunk: neutral border.",
+                    "type": "boolean"
+                  },
+                  "ports": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/properties/templates/items/properties/node/anyOf/0/properties/ports/items"
+                    }
+                  },
+                  "showPortRow": {
+                    "description": "Draw the jacks as a row on the card (switch, router). Otherwise cables attach to the card edge.",
+                    "type": "boolean"
+                  },
+                  "portRows": {
+                    "description": "How many rows the port row has: 2 = two rows of jacks, as on a 24- or 48-port switch. Missing: one.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "portOrder": {
+                    "description": "With two rows, how the ports fill them, each run of one port type by itself. Missing: down the columns.",
+                    "enum": [
+                      "columns",
+                      "rows",
+                      null
+                    ]
+                  },
+                  "hardware": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "icon": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        },
+                        "sub": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "services": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "icon": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "serviceColumns": {
+                    "description": "How many columns the services are drawn in, side by side in list order (1–4; 1 = one below the other). Missing: up to 3.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "ssids": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "redactedName": {
+                          "description": "Shown instead of Name in redacted output.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vlan": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vlans": {
+                          "description": "PPSK: one SSID, the password picks the VLAN.",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "overlays": {
+                    "description": "Overlay networks (Tailscale, ZeroTier…) the device is a member of: network ids. A dot each, at the end of the tab.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "members": {
+                    "description": "A cluster's nodes (role cluster): ids of the devices or items it runs on, e.g. the Proxmox hosts or the k3s VMs. Drawn as a NODES line on the card; the cluster holds the workloads that aren't tied to one node.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "hide": {
+                    "description": "Sections of the panel this kind of device doesn't need, hidden until \"Show all options\" (set by its template; a section that holds something always shows): model, address, ports, wifi, hardware, services, members, items (what runs inside it). Missing: the template's list. Nothing is forbidden: the card can still hold all of it.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "w": {
+                    "description": "Width override for top-level nodes; null = the kind's default width.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "locked": {
+                    "description": "Locked on the canvas (top-level nodes only): it can't be dragged, resized, nudged or box-selected, and arranging or making room leaves it where it is. Its name (a card's tab, an area's or a note's name, the lock badge of a panel) still selects it; what is inside it stays editable. Never drawn in an export.",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "description": "Your own notes (where the credentials are, what to replace next…). Never drawn on the diagram.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Web UI or documentation link (http:// or https://). Not drawn; an unredacted SVG export links the card title to it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "description": "Short words to find things by (\"backup\", \"critical\"). Not drawn.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "description": "Named values such as Serial, MAC, Warranty until (at most 30). A device card draws the fields marked show.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "A named value on a node: \"Serial: 2130QWR123\", \"Warranty until: 2027-03\".",
+                      "$ref": "#/properties/templates/items/properties/node/anyOf/0/properties/fields/items"
+                    }
+                  }
+                }
+              },
+              {
+                "description": "Bordered area inside a device, e.g. the DMZ or \"Docker\". Holds groups and items laid out in columns.",
+                "properties": {
+                  "kind": {
+                    "const": "zone"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "vlan": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "columns": {
+                    "type": "integer"
+                  },
+                  "w": {
+                    "description": "Width override for top-level nodes; null = the kind's default width.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "locked": {
+                    "description": "Locked on the canvas (top-level nodes only): it can't be dragged, resized, nudged or box-selected, and arranging or making room leaves it where it is. Its name (a card's tab, an area's or a note's name, the lock badge of a panel) still selects it; what is inside it stays editable. Never drawn in an export.",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "description": "Your own notes (where the credentials are, what to replace next…). Never drawn on the diagram.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Web UI or documentation link (http:// or https://). Not drawn; an unredacted SVG export links the card title to it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "description": "Short words to find things by (\"backup\", \"critical\"). Not drawn.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "description": "Named values such as Serial, MAC, Warranty until (at most 30). A device card draws the fields marked show.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "A named value on a node: \"Serial: 2130QWR123\", \"Warranty until: 2027-03\".",
+                      "$ref": "#/properties/templates/items/properties/node/anyOf/0/properties/fields/items"
+                    }
+                  }
+                }
+              },
+              {
+                "description": "Heading with item chips below it, inside a zone.",
+                "properties": {
+                  "kind": {
+                    "const": "group"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "column": {
+                    "description": "Zone column (0-based) the group sits in.",
+                    "type": "integer"
+                  },
+                  "w": {
+                    "description": "Width override for top-level nodes; null = the kind's default width.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "locked": {
+                    "description": "Locked on the canvas (top-level nodes only): it can't be dragged, resized, nudged or box-selected, and arranging or making room leaves it where it is. Its name (a card's tab, an area's or a note's name, the lock badge of a panel) still selects it; what is inside it stays editable. Never drawn in an export.",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "description": "Your own notes (where the credentials are, what to replace next…). Never drawn on the diagram.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Web UI or documentation link (http:// or https://). Not drawn; an unredacted SVG export links the card title to it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "description": "Short words to find things by (\"backup\", \"critical\"). Not drawn.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "description": "Named values such as Serial, MAC, Warranty until (at most 30). A device card draws the fields marked show.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "A named value on a node: \"Serial: 2130QWR123\", \"Warranty until: 2027-03\".",
+                      "$ref": "#/properties/templates/items/properties/node/anyOf/0/properties/fields/items"
+                    }
+                  }
+                }
+              },
+              {
+                "description": "Anything with its own name, address or ID that runs on or lives in a device: a VM, a container, an app, a pod, a storage pool, a share, a Zigbee device. A chip inside a zone or group, a wider card directly inside a device. An item may hold items, one level deep (a TrueNAS VM its pools, a Docker VM its containers): it is then drawn as a guest card with them inside.",
+                "properties": {
+                  "kind": {
+                    "const": "item"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "description": "Short kind text shown before the ref: \"CT\", \"VM\", \"DOCKER\", \"APP\", \"POD\", \"POOL\", \"SHARE\", \"ZB\"… (up to 16 characters; may be empty).",
+                    "type": "string"
+                  },
+                  "ref": {
+                    "description": "The item's ID where it runs: a Proxmox VMID (\"200\"), a pod or container name. Shown after the type, e.g. \"CT 200\".",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "ip": {
+                    "description": "Full IP, or \".49\" style host part inside a zone.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vlan": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "icons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "host": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "internal": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "exposure": {
+                    "description": "\"public\" (reverse proxy, open), \"local\" (reverse proxy, LAN/VPN only) or null.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "docker": {
+                    "description": "Runs its apps as Docker containers (draws the Docker badge).",
+                    "type": "boolean"
+                  },
+                  "clusterNode": {
+                    "description": "Cluster member the item runs on.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "rows": {
+                    "description": "One row per app, dataset or share inside the item.",
+                    "type": "array",
+                    "items": {
+                      "description": "A row inside an item: an app in a container, a dataset or share in a pool.",
+                      "type": "object",
+                      "properties": {
+                        "icon": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "host": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "column": {
+                    "description": "Zone column (0-based) when the item sits directly in a zone, without a group.",
+                    "type": "integer"
+                  },
+                  "columns": {
+                    "description": "How many columns the items inside it are laid out in, on a wide card directly in a device (1–4; missing: one). As a chip in a zone column they are always one below the other.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "overlays": {
+                    "description": "Overlay networks (Tailscale, ZeroTier…) the item is a member of: network ids. A dot each, after the name.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "pool": {
+                    "description": "A storage pool's disks and how full it is (on a POOL item): drawn as a box with a usage bar and a drawing per disk, grouped by vdev, above the rows (datasets, shares). Missing: a plain item card.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "usedPercent": {
+                        "description": "How full the pool is, in percent (0–100): the usage bar, orange from 85 %.",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "free": {
+                        "description": "Free space as text, e.g. \"44.2 TiB\".",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "usable": {
+                        "description": "Usable size as text, e.g. \"85.6 TiB\".",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "layout": {
+                        "description": "Short summary after the name, e.g. \"7 HDD + 2 SSD\". Missing: counted from the vdevs.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "vdevs": {
+                        "description": "The disks, one entry per vdev or disk group (data, special, log, cache, spare…), in order.",
+                        "type": "array",
+                        "items": {
+                          "description": "One vdev or disk group of a pool: its role, its layout and its disks (all of one kind and model).",
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "description": "What it is for: data, special, log, cache, spare, dedup… (free text). Shown as \"data · RAIDZ1\".",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "layout": {
+                              "description": "How the disks are combined: RAIDZ1, RAIDZ2, RAIDZ3, mirror, stripe, single disk, SHR, RAID5… (free text).",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "disk": {
+                              "description": "hdd, ssd or nvme: how each disk is drawn.",
+                              "enum": [
+                                "hdd",
+                                "ssd",
+                                "nvme"
+                              ]
+                            },
+                            "count": {
+                              "description": "How many disks (1–100).",
+                              "type": "integer"
+                            },
+                            "model": {
+                              "description": "The disk model, e.g. \"Seagate Exos 16 TB\" (shown as \"7× Seagate Exos 16 TB\"); mixed models joined with \" + \".",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "note": {
+                              "description": "The last line, e.g. \"metadata · 22 / 118 GiB used\". Missing: how many disks may fail, told from the layout (\"1 disk may fail\", \"no redundancy\").",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "w": {
+                    "description": "Width override for top-level nodes; null = the kind's default width.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "locked": {
+                    "description": "Locked on the canvas (top-level nodes only): it can't be dragged, resized, nudged or box-selected, and arranging or making room leaves it where it is. Its name (a card's tab, an area's or a note's name, the lock badge of a panel) still selects it; what is inside it stays editable. Never drawn in an export.",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "description": "Your own notes (where the credentials are, what to replace next…). Never drawn on the diagram.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Web UI or documentation link (http:// or https://). Not drawn; an unredacted SVG export links the card title to it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "description": "Short words to find things by (\"backup\", \"critical\"). Not drawn.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "description": "Named values such as Serial, MAC, Warranty until (at most 30). A device card draws the fields marked show.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "A named value on a node: \"Serial: 2130QWR123\", \"Warranty until: 2027-03\".",
+                      "$ref": "#/properties/templates/items/properties/node/anyOf/0/properties/fields/items"
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "title"
+                  },
+                  "w": {
+                    "description": "Width override for top-level nodes; null = the kind's default width.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "locked": {
+                    "description": "Locked on the canvas (top-level nodes only): it can't be dragged, resized, nudged or box-selected, and arranging or making room leaves it where it is. Its name (a card's tab, an area's or a note's name, the lock badge of a panel) still selects it; what is inside it stays editable. Never drawn in an export.",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "description": "Your own notes (where the credentials are, what to replace next…). Never drawn on the diagram.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Web UI or documentation link (http:// or https://). Not drawn; an unredacted SVG export links the card title to it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "description": "Short words to find things by (\"backup\", \"critical\"). Not drawn.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "description": "Named values such as Serial, MAC, Warranty until (at most 30). A device card draws the fields marked show.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "A named value on a node: \"Serial: 2130QWR123\", \"Warranty until: 2027-03\".",
+                      "$ref": "#/properties/templates/items/properties/node/anyOf/0/properties/fields/items"
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "vlanTable"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "w": {
+                    "description": "Width override for top-level nodes; null = the kind's default width.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "locked": {
+                    "description": "Locked on the canvas (top-level nodes only): it can't be dragged, resized, nudged or box-selected, and arranging or making room leaves it where it is. Its name (a card's tab, an area's or a note's name, the lock badge of a panel) still selects it; what is inside it stays editable. Never drawn in an export.",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "description": "Your own notes (where the credentials are, what to replace next…). Never drawn on the diagram.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Web UI or documentation link (http:// or https://). Not drawn; an unredacted SVG export links the card title to it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "description": "Short words to find things by (\"backup\", \"critical\"). Not drawn.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "description": "Named values such as Serial, MAC, Warranty until (at most 30). A device card draws the fields marked show.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "A named value on a node: \"Serial: 2130QWR123\", \"Warranty until: 2027-03\".",
+                      "$ref": "#/properties/templates/items/properties/node/anyOf/0/properties/fields/items"
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "legend"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "rows": {
+                    "description": "Rows to show, in order (trunk, access, bond, console, logical (tunnels), wireless, powerline, power, flow, speed, public, internal, lan, ticks, overlay). Null = automatic: a row for everything the diagram uses.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "labels": {
+                    "description": "Own text per row key, replacing the default.",
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "w": {
+                    "description": "Width override for top-level nodes; null = the kind's default width.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "locked": {
+                    "description": "Locked on the canvas (top-level nodes only): it can't be dragged, resized, nudged or box-selected, and arranging or making room leaves it where it is. Its name (a card's tab, an area's or a note's name, the lock badge of a panel) still selects it; what is inside it stays editable. Never drawn in an export.",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "description": "Your own notes (where the credentials are, what to replace next…). Never drawn on the diagram.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Web UI or documentation link (http:// or https://). Not drawn; an unredacted SVG export links the card title to it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "description": "Short words to find things by (\"backup\", \"critical\"). Not drawn.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "description": "Named values such as Serial, MAC, Warranty until (at most 30). A device card draws the fields marked show.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "A named value on a node: \"Serial: 2130QWR123\", \"Warranty until: 2027-03\".",
+                      "$ref": "#/properties/templates/items/properties/node/anyOf/0/properties/fields/items"
+                    }
+                  }
+                }
+              },
+              {
+                "description": "Free text anywhere on the canvas.",
+                "properties": {
+                  "kind": {
+                    "const": "note"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "description": "Font size: 12–48.",
+                    "type": "number"
+                  },
+                  "boxed": {
+                    "description": "Draw a card behind the text.",
+                    "type": "boolean"
+                  },
+                  "w": {
+                    "description": "Width override for top-level nodes; null = the kind's default width.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "locked": {
+                    "description": "Locked on the canvas (top-level nodes only): it can't be dragged, resized, nudged or box-selected, and arranging or making room leaves it where it is. Its name (a card's tab, an area's or a note's name, the lock badge of a panel) still selects it; what is inside it stays editable. Never drawn in an export.",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "description": "Your own notes (where the credentials are, what to replace next…). Never drawn on the diagram.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Web UI or documentation link (http:// or https://). Not drawn; an unredacted SVG export links the card title to it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "description": "Short words to find things by (\"backup\", \"critical\"). Not drawn.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "description": "Named values such as Serial, MAC, Warranty until (at most 30). A device card draws the fields marked show.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "A named value on a node: \"Serial: 2130QWR123\", \"Warranty until: 2027-03\".",
+                      "$ref": "#/properties/templates/items/properties/node/anyOf/0/properties/fields/items"
+                    }
+                  }
+                }
+              },
+              {
+                "description": "Labelled frame drawn behind other cards, e.g. \"Rack 1\", \"Office\", \"Cloud\". Size is set with W and H.",
+                "properties": {
+                  "kind": {
+                    "const": "area"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "place": {
+                    "description": "What kind of place it is: room, rack, site, provider (a cloud provider) or other. The panel's Type, the kind shown for it and in the inventory's Location column. Missing: the editor tells it from the name (\"Rack 2\") or the solid border (a rack).",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vlan": {
+                    "description": "Network whose colour the frame takes (optional).",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "h": {
+                    "type": "number"
+                  },
+                  "dashed": {
+                    "type": "boolean"
+                  },
+                  "w": {
+                    "description": "Width override for top-level nodes; null = the kind's default width.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "locked": {
+                    "description": "Locked on the canvas (top-level nodes only): it can't be dragged, resized, nudged or box-selected, and arranging or making room leaves it where it is. Its name (a card's tab, an area's or a note's name, the lock badge of a panel) still selects it; what is inside it stays editable. Never drawn in an export.",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "description": "Your own notes (where the credentials are, what to replace next…). Never drawn on the diagram.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Web UI or documentation link (http:// or https://). Not drawn; an unredacted SVG export links the card title to it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "description": "Short words to find things by (\"backup\", \"critical\"). Not drawn.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "description": "Named values such as Serial, MAC, Warranty until (at most 30). A device card draws the fields marked show.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "A named value on a node: \"Serial: 2130QWR123\", \"Warranty until: 2027-03\".",
+                      "$ref": "#/properties/templates/items/properties/node/anyOf/0/properties/fields/items"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "children": {
+            "description": "Reserved for what is inside the card (zones, items) in a later format. Leave it out: this format has none, and the editor refuses a template that has it."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "node"
+        ]
+      }
+    },
+    "linkTypes": {
+      "description": "Kinds of link to share (HDMI, USB, a fieldbus…), as a project defines them in its linkTypes: importing the file adds them to the project. A file may hold only link types, only templates, or both.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "description": "A kind of link the user defines for their project: HDMI, USB, audio, a fieldbus… A link of kind console with Type set to its id is drawn in this look and gets a legend row and a Layers switch of its own; it ends on any card, zone or item, with or without a port, as a console link does. Defined once in the project (linkTypes) and shared through template files (linkTypes there).",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Key the links name in their type (\"hdmi\", \"usb\", \"audio\").",
+            "type": "string"
+          },
+          "name": {
+            "description": "What it is called: the Kind menus, the legend row, Layers (\"HDMI\").",
+            "type": "string"
+          },
+          "color": {
+            "description": "The line's colour (#rrggbb).",
+            "type": "string"
+          },
+          "pattern": {
+            "enum": [
+              "solid",
+              "dashed",
+              "dotted",
+              "dashDot",
+              "longDash"
+            ]
+          },
+          "width": {
+            "description": "Line width in px, from MinWidth to MaxWidth.",
+            "type": "number"
+          },
+          "start": {
+            "description": "What is drawn where the link starts (end a).",
+            "enum": [
+              "none",
+              "arrow",
+              "dot",
+              "plug"
+            ]
+          },
+          "end": {
+            "description": "What is drawn where the link ends (end b).",
+            "enum": [
+              "none",
+              "arrow",
+              "dot",
+              "plug"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    "portTypes": {
+      "description": "Kinds of port to share (HDMI, USB-C…) with their pictures, as a project defines them in its portTypes.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "description": "A kind of port the user defines for their project: HDMI, USB-C, an audio jack, a terminal block… A port with CustomType set to its id is drawn with this picture of the opening inside the jack (the editor still draws the frame in the port's network colour and the network marks under it), and a drag from it makes the link Link names. Defined once in the project (portTypes) and shared through template files (portTypes there). The port keeps its Type for older versions, which draw it as that jack.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Key the ports name in their portType (\"hdmi\", \"usb-c\").",
+            "type": "string"
+          },
+          "name": {
+            "description": "What it is called: a port's Type list, the port types in the Project tab (\"HDMI\").",
+            "type": "string"
+          },
+          "width": {
+            "enum": [
+              "narrow",
+              "normal",
+              "wide"
+            ]
+          },
+          "svg": {
+            "description": "The opening as an SVG document, drawn as an image fitted into the jack. currentColor in it takes the theme's colour for jack openings; other colours stay as they are.",
+            "type": "string"
+          },
+          "link": {
+            "description": "What a drag from a port of this type makes: left out, a network cable (as from an RJ45 port); else a console link, of the project's link type with this key when there is one (\"console\" for a plain console link). Such a port takes no network cable: a cable dropped on its card goes into another port.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "svg"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,216 @@
+@using HomelabDiagram.Core.Model
+@using HomelabDiagram.Core.Commands
+@using HomelabDiagram.Core.Templates
+@using HomelabDiagram.App.Components.Fields
+@inject EditorState State
+@implements IDisposable
+
+@* Links of a card or chip, and a form to add one without dragging: a cable from port to port, or power, Wi-Fi, a tunnel, a flow. *@
+<section class="panel-section">
+    <div class="section-head">
+        <h3>@L["Links"] <span class="count">@Links.Count</span></h3>
+        @if (!_open)
+        {
+            <button type="button" class="btn ghost small" @onclick="Open">@L["Connect to…"]</button>
+        }
+    </div>
+
+    @if (_open)
+    {
+        <div class="bulk-add">
+            <SelectField Label="@L["Kind"]" Value="@(_type is { } lt ? LinkKinds.TypeChoice(lt) : LinkKinds.Key(_kind))" Options="KindOptions" ValueChanged="v => SetKind(v)" />
+            @if (_kind == LinkKind.Cable)
+            {
+                <SelectField Label="@L["From port"]" Value="@_from" Options="PortOptions(Node)" ValueChanged="v => _from = v ?? NewPort" />
+            }
+            <SelectField Label="@L[_kind == LinkKind.Cable ? N("To device") : N("To")]" Value="@_target" Options="Targets" AllowEmpty
+                         EmptyText="@L[_kind == LinkKind.Cable ? N("Choose a device") : N("Choose a card or chip")]"
+                         ValueChanged="v => { _target = v; _to = FirstChoice(v is null ? null : State.Project.Find(v)); }" />
+            @if (_kind == LinkKind.Cable)
+            {
+                @if (_target is not null && State.Project.Find(_target) is { } t)
+                {
+                    <SelectField Label="@L["To port"]" Value="@_to" Options="PortOptions(t)" ValueChanged="v => _to = v ?? NewPort" />
+                }
+                <SelectField Label="@L["Link speed"]" Value="@_speed" Options="Speeds" ValueChanged='v => _speed = v ?? "1G"' />
+            }
+            else
+            {
+                <TextField Label="@L["Label"]" Value="@_label" Placeholder="@L["e.g. {0}", L[LabelExample]]" ValueChanged="v => _label = v" />
+            }
+            <div class="button-row">
+                <button type="button" class="btn ghost" @onclick="() => _open = false">@L["Cancel"]</button>
+                <button type="button" class="btn" disabled="@(_target is null)" @onclick="Connect">@L["Connect"]</button>
+            </div>
+        </div>
+    }
+
+    @if (Links.Count == 0 && !_open)
+    {
+        <p class="empty-inline">@L[HasPorts ? N("No links yet. Use Connect to…, drag from a port to another device's port, or drag the dot on the selected card to another card or chip.") : N("No links yet. Use Connect to…, or drag the dot on the selected card or chip to another one.")]</p>
+    }
+    else if (Links.Count > 0)
+    {
+        <ul class="connection-list">
+            @foreach (var c in Links)
+            {
+                var mine = c.A.Node == NodeId ? c.A : c.B;
+                var other = c.A.Node == NodeId && c.B.Node != NodeId ? c.B : c.A.Node == NodeId ? c.B : c.A;
+                var arrow = c.Kind is LinkKind.Flow or LinkKind.Power || State.Project.TypeOf(c) is { Directed: true } ? (c.A.Node == NodeId ? "→" : "←") : "↔";
+                // a bond is one entry: its ports at each end, and its name with the number of cables and their speed
+                var bond = Bonds.For(State.Project, c.Id);
+                var cables = bond?.Members ?? [c];
+                string Ports(string node) => string.Join(", ", cables.Select(m => m.A.Node == node ? m.A.Port : m.B.Port).OfType<string>().Select(port => PortName(State.Project.Find(node), port)));
+                <li>
+                    <button type="button" class="connection" @onclick="() => State.SelectCable(c.Id)">
+                        @if (mine.Port is not null)
+                        {
+                            <span class="mono">@Ports(mine.Node)</span>
+                        }
+                        <span aria-hidden="true">@arrow</span>
+                        <span>@(State.Project.Find(other.Node)?.DisplayName ?? other.Node)@(other.Port is null ? "" : $" · {Ports(other.Node)}")</span>
+                        <span class="muted">@(bond is not null ? bond.Text : c.Kind == LinkKind.Cable ? c.Speed : LinkKinds.ShortOf(State.Project, c, k => L[k].Value))</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string NodeId { get; set; } = "";
+
+    private const string NewPort = "\u0001new";
+    private bool _open;
+    private string _from = NewPort, _to = NewPort, _speed = "1G";
+    private string? _target, _label;
+    private LinkKind _kind = LinkKind.Cable;
+    /// <summary>A link type picked under Kind (then <see cref="_kind"/> is the console).</summary>
+    private string? _type;
+
+    private static readonly (string, string)[] Speeds = [("10G", "10 Gbit/s"), ("5G", "5 Gbit/s"), ("2.5G", "2.5 Gbit/s"), ("1G", "1 Gbit/s"), ("100M", "100 Mbit/s")];
+
+    private Node? Node => State.Project.Find(NodeId);
+
+    /// <summary>A device or the internet node: it has ports, so a cable can start here.</summary>
+    private bool HasPorts => Node is DeviceNode or InternetNode;
+
+    /// <summary>The card's links, a bond once (by its first cable).</summary>
+    private List<Link> Links => [.. State.Project.Links.Where(c => c.Touches(NodeId) && (Bonds.For(State.Project, c.Id) is not { } b || b.Members[0].Id == c.Id))];
+
+    private IEnumerable<(string, string)> KindOptions =>
+        LinkKinds.Choices(State.Project, k => Node is not { } n || Command.CanEnd(k, n), k => L[k].Value);
+
+    private string LabelExample => _kind switch
+    {
+        LinkKind.Power => N("outlet 2"),
+        LinkKind.Wireless => N("Home · 5 GHz"),
+        LinkKind.Tunnel => N("WireGuard"),
+        LinkKind.Flow => N("nightly backup"),
+        LinkKind.Powerline => N("600 Mbit/s"),
+        _ => N("HDMI + USB console"),
+    };
+
+    private static IReadOnlyList<Port> PortsOf(Node? n) => n switch
+    {
+        DeviceNode d => d.Ports,
+        InternetNode i => i.Ports,
+        _ => [],
+    };
+
+    private static string PortName(Node? n, string port) => PortsOf(n).FirstOrDefault(p => p.Id == port) is { } p ? p.Label ?? p.Id : port;
+
+    /// <summary>The first free port, or "New port" when every port has a cable.</summary>
+    private string FirstChoice(Node? n) => PortOptions(n).First().Item1;
+
+    /// <summary>Free ports first choice, then "New port".</summary>
+    private IEnumerable<(string, string)> PortOptions(Node? n) =>
+        PortsOf(n).Where(p => State.Project.LinkAt(n!.Id, p.Id) is null)
+            .Select(p => (p.Id, p.Label is { } l && l != p.Id ? $"{l} ({p.Id})" : p.Id))
+            .Append((NewPort, L["New port"].Value));
+
+    /// <summary>Devices (and the internet) for a cable; any card, zone or chip for the other kinds, named by where they are.</summary>
+    private IEnumerable<(string, string)> Targets =>
+        _kind == LinkKind.Cable
+            ? State.Project.Nodes.Where(n => n.Id != NodeId && n is DeviceNode or InternetNode)
+                .OrderBy(n => n.DisplayName, StringComparer.CurrentCultureIgnoreCase).Select(n => (n.Id, n.DisplayName))
+            : State.Project.Nodes.Where(n => n.Id != NodeId && Command.CanEnd(_kind, n))
+                .Select(n => (n.Id, string.Join(" › ", State.Ancestors(n.Id).Reverse().Select(a => State.Project.Find(a)!.DisplayName).Append(n.DisplayName))));
+
+    protected override void OnInitialized() => State.Changed += OnState;
+    public void Dispose() => State.Changed -= OnState;
+
+    protected override void OnParametersSet()
+    {
+        if (State.TakeConnect(NodeId)) Open();
+    }
+
+    private (object? Links, object? Node) _drawn;
+
+    private void OnState()
+    {
+        if (State.TakeConnect(NodeId))
+        {
+            Open();
+            InvokeAsync(StateHasChanged);
+            return;
+        }
+        // the card's links changed while it stays selected (its ports deleted, an undo): the list follows
+        (object?, object?) now = (State.Project.Links, State.Project.Find(NodeId));
+        if (ReferenceEquals(now.Item1, _drawn.Links) && ReferenceEquals(now.Item2, _drawn.Node)) return;
+        _drawn = now;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Open()
+    {
+        _open = true;
+        // a cable from a device; from a UPS power, from an access point Wi-Fi, from a chip a flow (the template says)
+        _kind = Node is { } n && (!HasPorts || n is DeviceNode { Role: "ups" or "pdu" }) ? Template.DefaultLink(State.Project, n) : LinkKind.Cable;
+        if (_kind == LinkKind.Cable && !HasPorts) _kind = LinkKind.Flow;
+        _type = null;
+        _from = FirstChoice(Node);
+        _target = null;
+        _to = NewPort;
+        _label = null;
+    }
+
+    private void SetKind(string? key)
+    {
+        if (LinkKinds.TypeOfChoice(key) is { } type)
+        {
+            (_kind, _type) = (LinkKind.Console, type);
+            return;
+        }
+        if (LinkKinds.Parse(key) is not { } k) return;
+        (_kind, _type) = (k, null);
+        // a cable only goes to a device: a chip picked for a flow can't stay the target
+        if (_kind == LinkKind.Cable && _target is not null && State.Project.Find(_target) is not (DeviceNode or InternetNode)) _target = null;
+    }
+
+    private void Connect()
+    {
+        if (Node is not { } me || _target is null || State.Project.Find(_target) is not { } target) return;
+        if (_kind != LinkKind.Cable)
+        {
+            var made = Connections.NewLink(State.Project, _kind, me.Id, target.Id, string.IsNullOrWhiteSpace(_label) ? null : _label.Trim());
+            var link = State.Dispatch(_type is null ? made : made with { Link = made.Link with { Type = _type } });
+            if (link.Ok) _open = false;
+            return;
+        }
+        var cmds = new List<Command>();
+        string End(Node n, string choice)
+        {
+            if (choice != NewPort) return choice;
+            var port = Connections.NewPort(PortsOf(n), _speed);
+            cmds.Add(new AddPort { Node = n.Id, Port = port });
+            return port.Id;
+        }
+        var a = new PortRef(me.Id, End(me, _from));
+        var b = new PortRef(target.Id, End(target, _to));
+        cmds.Add(new Connect { Link = new Link { Id = "", A = a, B = b, Speed = _speed }, ShareNetworks = true });
+        var r = State.Dispatch(new Batch { Commands = [.. cmds], Name = "Connect" });
+        if (!r.Ok) return;
+        _open = false;
+    }
+}
